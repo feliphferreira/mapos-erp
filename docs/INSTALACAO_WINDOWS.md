@@ -2,6 +2,8 @@
 
 Você pode rodar o **Map-OS ERP** localmente no Windows usando **Laragon** (mais simples e moderno), **XAMPP** ou **Docker Desktop**.
 
+> **Precisa instalar o Composer?** **Não!** Ao baixar o pacote pronto **`mapos-erp-vX.Y.Z-release.zip`** nas Releases do GitHub, a pasta `application/vendor/` já vem completa e pronta para uso. O Composer só é necessário para quem clona o repositório via `git clone` para desenvolver ou alterar dependências do `composer.json`.
+
 ---
 
 ## Opção A — Laragon com PHP 8.3 *(Recomendada)*
@@ -67,3 +69,17 @@ Você pode rodar o **Map-OS ERP** localmente no Windows usando **Laragon** (mais
 2. Libere a porta `80` no Firewall do Windows (se solicitado).
 3. Nos outros aparelhos do Wi-Fi, acesse `http://192.168.1.50/mapos-erp/`.
 4. Para atualizar o sistema depois, basta entrar em **Configurações → Atualizações → Atualizar via GitHub**!
+
+---
+
+## Agendar envio automático de e-mails no Windows *(Opcional)*
+
+Se você usa fila de e-mails SMTP, crie duas tarefas no **Agendador de Tarefas do Windows**:
+
+1. Abra o menu Iniciar → **Agendador de Tarefas** → **Criar Tarefa**.
+2. Em **Disparadores → Novo**, configure para repetir a cada **2 minutos** indefinidamente.
+3. Em **Ações → Novo**, selecione **Iniciar um programa**:
+   - **Programa/Script:** caminho do `php.exe` (ex.: `C:\xampp\php\php.exe` ou `C:\laragon\bin\php\php-8.3\php.exe`)
+   - **Argumentos:** `index.php email/process`
+   - **Iniciar em:** pasta do sistema (ex.: `C:\xampp\htdocs\mapos-erp` ou `C:\laragon\www\mapos-erp`)
+4. Repita o processo com intervalo de **5 minutos** e argumentos `index.php email/retry` para reenvio automático de falhas.
