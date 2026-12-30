@@ -62,12 +62,17 @@
     function scrollActiveIntoView(ul, smooth) {
         if (!ul) return;
         var activeLink = ul.querySelector(':scope > li.active > a, li.active > a');
-        if (activeLink && typeof activeLink.scrollIntoView === 'function') {
-            activeLink.scrollIntoView({
-                behavior: smooth ? 'smooth' : 'auto',
-                inline: 'nearest',
-                block: 'nearest'
-            });
+        if (!activeLink) return;
+        var ulRect = ul.getBoundingClientRect();
+        var linkRect = activeLink.getBoundingClientRect();
+        var targetLeft = ul.scrollLeft + (linkRect.left - ulRect.left) - Math.max(0, (ulRect.width - linkRect.width) / 2);
+        var maxScroll = Math.max(0, ul.scrollWidth - ul.clientWidth);
+        targetLeft = Math.max(0, Math.min(targetLeft, maxScroll));
+        if (Math.abs(targetLeft - ul.scrollLeft) < 2) return;
+        if (typeof ul.scrollTo === 'function') {
+            ul.scrollTo({ left: targetLeft, behavior: smooth ? 'smooth' : 'auto' });
+        } else {
+            ul.scrollLeft = targetLeft;
         }
     }
 
@@ -85,7 +90,8 @@
     }
 
     window.MaposPillTabs = {
-        enhance: enhancePillTabs
+        enhance: enhancePillTabs,
+        scrollActive: scrollActiveIntoView
     };
 
     function boot() {

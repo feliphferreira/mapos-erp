@@ -119,6 +119,8 @@
           $ghTopHasUpdate = $ghTopCanUpdate && ! empty($ghTopStatus['has_update']);
           $ghTopIsPainel = (strtolower((string) $this->uri->segment(1)) === '' || strtolower((string) $this->uri->segment(1)) === 'mapos')
               && in_array(strtolower((string) $this->uri->segment(2)), ['', 'index'], true);
+          $ghTopIsConfigurar = strtolower((string) $this->uri->segment(1)) === 'mapos'
+              && strtolower((string) $this->uri->segment(2)) === 'configurar';
           $ghTopTheme = (string) ($configuration['app_theme'] ?? 'default');
           $ghTopChannel = (string) ($ghTopStatus['release_channel'] ?? 'stable');
           $ghTopChannelLabel = (string) ($ghTopStatus['release_channel_label'] ?? 'Estável');
@@ -127,7 +129,7 @@
           $ghTopUrl = site_url('mapos/configurar?tab=atualizacoes');
           ?>
           <?php if ($ghTopCanUpdate) : ?>
-            <?php if (! $ghTopIsPdv && ! $ghTopIsPainel) : ?>
+            <?php if (! $ghTopIsPdv && ! $ghTopIsPainel && ! $ghTopIsConfigurar) : ?>
               <style>
                 .mapos-gh-top-notice {
                   display: none;

@@ -2,7 +2,7 @@
 
 Sistema completo de gestão para assistências técnicas, lojas e prestadores de serviço — baseado no CodeIgniter 3 + PHP 8.3, com evolução contínua mantida por **Felipe Ferreira** (`feliphferreira/mapos-erp`).
 
-> **Versão atual:** `v5.1.1`  
+> **Versão atual:** `v5.1.3`  
 > **Compatibilidade:** PHP 8.3 • MySQL 8+ / MariaDB 10.6+
 
 ---

@@ -201,7 +201,32 @@
     #btnAbrirModalGithub:disabled {
         display: none !important;
     }
+    .gh-brand-icon {
+        width: 34px;
+        height: 34px;
+        min-width: 34px;
+        border-radius: 10px;
+        background: #0f172a;
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 21px;
+        line-height: 1;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+    }
+    html.mapos-theme-dark .gh-brand-icon,
+    body.dark .gh-brand-icon {
+        background: #2e3042;
+        border: 1px solid #475569;
+        color: #f8fafc;
+        box-shadow: none;
+    }
     .gh-info-box {
+        min-height: 44px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
         padding: 10px 14px;
         border-radius: 8px;
         background: #f8fafc;
@@ -210,6 +235,7 @@
         line-height: 1.45;
         color: #334155;
         margin-bottom: 14px;
+        box-sizing: border-box;
     }
     html.mapos-theme-dark .gh-info-box,
     body.dark .gh-info-box {
@@ -3804,7 +3830,7 @@
                                 <div class="gh-card-top">
                                     <div class="gh-card-title-group">
                                         <h5 class="gh-card-title">
-                                            <i class="bx bx-sync" style="font-size:20px; color:#0284c7;"></i>
+                                            <span class="gh-brand-icon" aria-hidden="true"><i class="bx bxl-github"></i></span>
                                             <span>Atualizações do Sistema</span>
                                             <span id="otaCurrentVersionBadge" class="ota-badge ota-version-egg" title="Versão instalada">v<?= $ghCurVer ?></span>
                                             <span id="ghActiveChannelWrap"<?= $ghChannel === 'stable' ? ' style="display:none;"' : '' ?>>
@@ -5555,8 +5581,21 @@
                     $('.tab-content .tab-pane').removeClass('active in');
                     $(targetHref).addClass('active in');
                 }
-                if ($tabLink.length && $tabLink[0].scrollIntoView) {
-                    $tabLink[0].scrollIntoView({ inline: 'center', block: 'nearest' });
+                if ($tabLink.length) {
+                    var tabListEl = $tabLink.closest('ul.nav-tabs')[0];
+                    if (tabListEl && window.MaposPillTabs && typeof window.MaposPillTabs.scrollActive === 'function') {
+                        window.MaposPillTabs.scrollActive(tabListEl, false);
+                    }
+                }
+                if (window.scrollY > 0 && (otaShouldActivateTab || hash || tabMatch)) {
+                    window.scrollTo(0, 0);
+                }
+                if (typeof window.requestAnimationFrame === 'function' && (otaShouldActivateTab || hash || tabMatch)) {
+                    window.requestAnimationFrame(function () {
+                        if (window.scrollY > 0) {
+                            window.scrollTo(0, 0);
+                        }
+                    });
                 }
             }
         }
