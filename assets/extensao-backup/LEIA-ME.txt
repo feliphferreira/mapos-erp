@@ -1,0 +1,22 @@
+Map-OS ERP — Extensão Chrome de Backup Automático Silencioso
+=============================================================
+
+COMO INSTALAR (Chrome ou Edge — leva menos de 1 minuto):
+
+1. Extraia este arquivo .zip em uma pasta fixa no seu computador
+   (exemplo: C:\MapOS-Extensao-Backup). Não apague essa pasta depois.
+2. Abra o navegador e digite na barra de endereço:
+   - Chrome: chrome://extensions
+   - Edge:   edge://extensions
+3. Ative a chave "Modo do desenvolvedor" no canto superior direito.
+4. Clique em "Carregar sem compactação" e selecione a pasta extraída.
+5. Volte ao Map-OS ERP em Configurações -> Backup e clique em "Testar backup agora".
+
+COMO FUNCIONA A PASTA DE DESTINO:
+Por segurança do Google Chrome, extensões não podem gravar fora da pasta padrão de
+Downloads do navegador. Por isso, a extensão salva os arquivos automaticamente em uma
+subpasta pré-configurada dentro de Downloads (ex.: Downloads\MapOS-Backups\matriz\2026-12\),
+sem perguntar onde salvar cada arquivo.
+
+Para garantir que backups manuais fora da extensão também não perguntem onde salvar:
+abra chrome://settings/downloads e desative "Perguntar onde salvar cada arquivo antes de baixar".

@@ -1020,6 +1020,11 @@ class Mapos extends MY_Controller {
         $this->data['github_status'] = $this->github_updater->getCachedStatus($this->data['configuration']);
         $this->data['github_backups'] = $this->github_updater->listPreUpdateBackups();
 
+        $this->load->library('backup_auto_lib');
+        $this->data['backup_auto_cfg'] = $this->backup_auto_lib->getConfig();
+        $this->data['backup_auto_historico'] = $this->backup_auto_lib->getHistorico();
+        $this->data['backup_zip_supported'] = class_exists('ZipArchive');
+
         $vitCfg = $this->vitrine_model->getConfig();
         $this->data['vit_config'] = $vitCfg;
         $this->data['vit_diagnostico'] = $this->vitrine_model->diagnosticarHospedagem();
@@ -3469,5 +3474,135 @@ class Mapos extends MY_Controller {
                 'ok' => $ok,
                 'MAPOS_TOKEN' => $this->security->get_csrf_hash(),
             ], JSON_UNESCAPED_UNICODE));
+    }
+
+    /**
+     * Retorna configurações e status do backup automático silencioso (Extensão Chrome).
+     */
+    public function backupAutoConfig()
+    {
+        $this->output->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        $perm = $this->session->userdata('permissao');
+        if (! $this->permission->checkPermission($perm, 'cSistema') && ! $this->permission->checkPermission($perm, 'cBackup')) {
+            return $this->jsonOtaResponse(['ok' => false, 'message' => 'Sem permissão.'], 403);
+        }
+
+        $this->load->library('backup_auto_lib');
+        $cfg = $this->backup_auto_lib->getConfig();
+        unset($cfg['backup_token']);
+
+        return $this->jsonOtaResponse([
+            'ok' => true,
+            'config' => $cfg,
+            'deve_disparar_agora' => $this->backup_auto_lib->deveDispararAgora($cfg),
+            'historico' => $this->backup_auto_lib->getHistorico(),
+            'loja_slug' => multilojas_esta_ativo() ? multilojas_loja_atual_slug() : 'matriz',
+            'download_url' => site_url('mapos/backupAutoDownload'),
+            'extensao_url' => site_url('mapos/baixarExtensaoBackup'),
+        ], 200);
+    }
+
+    /**
+     * Salva preferências do backup automático silencioso via AJAX.
+     */
+    public function salvarBackupAutoConfig()
+    {
+        $this->output->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'cSistema')) {
+            return $this->jsonOtaResponse(['ok' => false, 'message' => 'Você não tem permissão para alterar configurações de backup.'], 403);
+        }
+        if (strtoupper((string) $this->input->server('REQUEST_METHOD')) !== 'POST') {
+            return $this->jsonOtaResponse(['ok' => false, 'message' => 'Método inválido.'], 405);
+        }
+
+        $this->load->library('backup_auto_lib');
+        $cfg = $this->backup_auto_lib->saveConfig([
+            'ativo' => $this->input->post('ativo') === '1',
+            'frequencia' => (string) $this->input->post('frequencia'),
+            'subpasta_padrao' => (string) $this->input->post('subpasta_padrao'),
+            'organizar_por_mes' => $this->input->post('organizar_por_mes') === '1',
+        ]);
+        unset($cfg['backup_token']);
+
+        log_info('Atualizou configurações de backup automático silencioso (pasta: ' . $cfg['subpasta_padrao'] . ', freq: ' . $cfg['frequencia'] . ').');
+
+        return $this->jsonOtaResponse([
+            'ok' => true,
+            'message' => 'Configurações de backup salvas com sucesso.',
+            'config' => $cfg,
+            'deve_disparar_agora' => $this->backup_auto_lib->deveDispararAgora($cfg),
+            'MAPOS_TOKEN' => $this->security->get_csrf_hash(),
+        ], 200);
+    }
+
+    /**
+     * Gera e entrega o dump .sql.zip da loja ativa registrando no histórico de backup automático.
+     */
+    public function backupAutoDownload()
+    {
+        $perm = $this->session->userdata('permissao');
+        if (! $this->permission->checkPermission($perm, 'cBackup') && ! $this->permission->checkPermission($perm, 'cSistema')) {
+            $this->session->set_flashdata('error', 'Você não tem permissão para efetuar backup.');
+            return redirect(base_url());
+        }
+
+        $lojaSlug = multilojas_esta_ativo() ? multilojas_loja_atual_slug() : 'matriz';
+        $prefix = multilojas_esta_ativo() ? ($lojaSlug . '-') : '';
+        $stamp = date('Y-m-d-H\hi');
+        $zipName = 'backup-' . $prefix . $stamp . '.zip';
+        $sqlName = 'backup-' . $prefix . $stamp . '.sql';
+
+        $this->load->dbutil();
+        $prefs = [
+            'format' => 'zip',
+            'foreign_key_checks' => false,
+            'ignore' => ['ci_sessions', 'login_attempts', 'resets_de_senha', 'multilojas_tokens_troca'],
+            'filename' => $sqlName,
+        ];
+        $backup = $this->dbutil->backup($prefs);
+
+        $origemRaw = strtolower(trim((string) $this->input->get('origem')));
+        $origem = in_array($origemRaw, ['auto', 'teste', 'extensao', 'manual'], true) ? $origemRaw : 'manual';
+
+        $this->load->library('backup_auto_lib');
+        $this->backup_auto_lib->registrarExecucao([
+            'arquivo' => $zipName,
+            'loja' => $lojaSlug,
+            'origem' => $origem,
+            'usuario' => (string) ($this->session->userdata('nome_admin') ?? ''),
+            'tamanho_kb' => (int) round(strlen($backup) / 1024),
+        ]);
+
+        log_info('Efetuou backup do banco de dados (' . $origem . ').');
+
+        header('X-Mapos-Backup-Filename: ' . $zipName);
+        header('X-Mapos-Loja-Slug: ' . $lojaSlug);
+        $this->load->helper('download');
+        force_download($zipName, $backup);
+    }
+
+    /**
+     * Entrega o pacote .zip da Extensão Chrome (Manifest V3) pré-configurado para esta instalação.
+     */
+    public function baixarExtensaoBackup()
+    {
+        $perm = $this->session->userdata('permissao');
+        if (! $this->permission->checkPermission($perm, 'cSistema') && ! $this->permission->checkPermission($perm, 'cBackup')) {
+            $this->session->set_flashdata('error', 'Você não tem permissão para baixar a extensão de backup.');
+            return redirect(base_url());
+        }
+
+        $this->load->library('backup_auto_lib');
+        $lojaSlug = multilojas_esta_ativo() ? multilojas_loja_atual_slug() : 'matriz';
+        $pacote = $this->backup_auto_lib->gerarPacoteExtensaoZip(base_url(), $lojaSlug);
+
+        if (empty($pacote['ok'])) {
+            $this->session->set_flashdata('error', (string) ($pacote['message'] ?? 'Não foi possível gerar o pacote da extensão.'));
+            return redirect(site_url('mapos/configurar?tab=backup'));
+        }
+
+        log_info('Baixou o pacote da Extensão Chrome de Backup Automático.');
+        $this->load->helper('download');
+        force_download($pacote['filename'], $pacote['bytes']);
     }
 }

@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Map-OS ERP — Backup Automático",
+  "description": "Salva automaticamente os backups do banco de dados do Map-OS ERP em uma subpasta pré-configurada dentro de Downloads, sem perguntar onde guardar.",
+  "version": "1.0.0",
+  "permissions": [
+    "downloads",
+    "storage",
+    "alarms",
+    "notifications"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Map-OS Backup Automático",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

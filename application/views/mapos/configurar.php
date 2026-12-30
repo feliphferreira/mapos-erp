@@ -3098,6 +3098,7 @@
                 <li><a data-toggle="tab" href="#menu2"><i class="bx bx-package"></i> Produtos</a></li>
                 <li><a data-toggle="tab" href="#menu3"><i class="bx bx-bell"></i> Notificações</a></li>
                 <li><a data-toggle="tab" href="#menu4"><i class="bx bx-sync"></i> Atualizações<span id="cfgTabAtualizacoesDot" class="cfg-tab-upd-dot<?= ! empty($github_status['has_update']) ? ' is-visible' : '' ?>" aria-hidden="true"></span></a></li>
+                <li><a data-toggle="tab" href="#menuBackup"><i class="bx bx-cloud-download"></i> Backup</a></li>
                 <li><a data-toggle="tab" href="#menu5"><i class="bx bx-file"></i> OS</a></li>
                 <li><a data-toggle="tab" href="#menu6"><i class="bx bx-code-alt"></i> API</a></li>
                 <li><a data-toggle="tab" href="#menu7"><i class="bx bx-envelope"></i> E-mail</a></li>
@@ -4132,6 +4133,129 @@
                                             <span class="button__icon"><i class="bx bx-sync"></i></span>
                                             <span class="button__text2">Atualizar Banco</span>
                                         </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Menu Backup Automático & Extensão Chrome -->
+                    <?php
+                    $bkpCfg = is_array($backup_auto_cfg ?? null) ? $backup_auto_cfg : [];
+                    $bkpHist = is_array($backup_auto_historico ?? null) ? $backup_auto_historico : [];
+                    $bkpAtivo = ! empty($bkpCfg['ativo']);
+                    $bkpFreq = (string) ($bkpCfg['frequencia'] ?? 'diario');
+                    $bkpSubpasta = (string) ($bkpCfg['subpasta_padrao'] ?? 'MapOS-Backups');
+                    $bkpOrgMes = ! isset($bkpCfg['organizar_por_mes']) || ! empty($bkpCfg['organizar_por_mes']);
+                    $bkpUltimoEm = ! empty($bkpCfg['ultimo_backup_em']) ? date('d/m/Y H:i', strtotime((string) $bkpCfg['ultimo_backup_em'])) : 'Nunca realizado';
+                    $bkpZipOk = ! empty($backup_zip_supported);
+                    ?>
+                    <div id="menuBackup" class="tab-pane fade">
+                        <div class="ota-shell bkp-auto-shell">
+                            <div class="ota-card bkp-hero-card">
+                                <div class="gh-clean-top">
+                                    <div class="gh-clean-title-group">
+                                        <span class="gh-brand-icon bkp-brand-icon" aria-hidden="true"><i class="bx bx-cloud-download"></i></span>
+                                        <div>
+                                            <h4 class="gh-clean-title">Backup Automático no Navegador</h4>
+                                            <div class="gh-clean-sub">Salva cópias do banco em uma pasta fixa dentro de Downloads sem perguntar onde guardar.</div>
+                                        </div>
+                                    </div>
+                                    <span id="bkpExtStatusBadge" class="bkp-status-pill is-off">
+                                        <i class="bx bx-x-circle"></i>
+                                        <span>Extensão não detectada</span>
+                                    </span>
+                                </div>
+
+                                <div class="bkp-action-grid">
+                                    <a href="<?= site_url('mapos/baixarExtensaoBackup') ?>"
+                                       class="button btn btn-primary"
+                                       <?= ! $bkpZipOk ? 'aria-disabled="true" onclick="return false;" style="opacity:.45;cursor:not-allowed;"' : '' ?>>
+                                        <span class="button__icon"><i class="bx bxl-chrome"></i></span>
+                                        <span class="button__text2">Baixar Extensão</span>
+                                    </a>
+                                    <button type="button" id="btnBkpTestarAgora" class="button btn btn-success">
+                                        <span class="button__icon"><i class="bx bx-play-circle"></i></span>
+                                        <span class="button__text2">Testar Backup Agora</span>
+                                    </button>
+                                    <a href="<?= site_url('mapos/backupAutoDownload?origem=manual') ?>" class="button btn btn-inverse">
+                                        <span class="button__icon"><i class="bx bx-download"></i></span>
+                                        <span class="button__text2">Backup Manual</span>
+                                    </a>
+                                </div>
+
+                                <details class="bkp-install-guide">
+                                    <summary><i class="bx bx-help-circle"></i> Como instalar a extensão no Chrome ou Edge</summary>
+                                    <ol class="bkp-guide-steps">
+                                        <li>Clique em <strong>Baixar Extensão</strong> e extraia o arquivo <span class="ota-code-inline">.zip</span> em uma pasta fixa no computador.</li>
+                                        <li>Abra o gerenciador de extensões digitando <span class="ota-code-inline">chrome://extensions</span> <button type="button" class="bkp-copy-btn" data-copy="chrome://extensions">Copiar</button> ou <span class="ota-code-inline">edge://extensions</span>.</li>
+                                        <li>Ative a chave <strong>Modo do desenvolvedor</strong> no canto superior direito.</li>
+                                        <li>Clique em <strong>Carregar sem compactação</strong> e selecione a pasta extraída.</li>
+                                        <li>Atualize esta página e clique em <strong>Testar Backup Agora</strong>.</li>
+                                    </ol>
+                                </details>
+                            </div>
+
+                            <div class="ota-grid">
+                                <div class="ota-card bkp-cfg-card">
+                                    <div>
+                                        <h5 class="ota-card-title">
+                                            <i class="bx bx-slider-alt"></i>
+                                            <span>Agendamento e Pasta</span>
+                                        </h5>
+                                        <div class="bkp-form-stack">
+                                            <label class="bkp-switch-row">
+                                                <input type="checkbox" id="bkpAutoAtivo" <?= $bkpAtivo ? 'checked' : '' ?> />
+                                                <span>Disparar backup automaticamente com a extensão ativa</span>
+                                            </label>
+                                            <div class="bkp-field-pair">
+                                                <label class="bkp-field">
+                                                    <span>Frequência</span>
+                                                    <select id="bkpAutoFreq">
+                                                        <option value="diario" <?= $bkpFreq === 'diario' ? 'selected' : '' ?>>Diário</option>
+                                                        <option value="12h" <?= $bkpFreq === '12h' ? 'selected' : '' ?>>A cada 12 horas</option>
+                                                        <option value="6h" <?= $bkpFreq === '6h' ? 'selected' : '' ?>>A cada 6 horas</option>
+                                                        <option value="semanal" <?= $bkpFreq === 'semanal' ? 'selected' : '' ?>>Semanal</option>
+                                                        <option value="manual" <?= $bkpFreq === 'manual' ? 'selected' : '' ?>>Somente manual</option>
+                                                    </select>
+                                                </label>
+                                                <label class="bkp-field">
+                                                    <span>Subpasta em Downloads</span>
+                                                    <input type="text" id="bkpAutoSubpasta" maxlength="80" value="<?= htmlspecialchars($bkpSubpasta, ENT_QUOTES, 'UTF-8') ?>" placeholder="MapOS-Backups" />
+                                                </label>
+                                            </div>
+                                            <label class="bkp-switch-row">
+                                                <input type="checkbox" id="bkpAutoOrgMes" <?= $bkpOrgMes ? 'checked' : '' ?> />
+                                                <span>Organizar automaticamente por loja e mês</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="ota-card-actions">
+                                        <button type="button" id="btnBkpSalvarCfg" class="button btn btn-primary">
+                                            <span class="button__icon"><i class="bx bx-save"></i></span>
+                                            <span class="button__text2">Salvar Preferências</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="ota-card bkp-hist-card">
+                                    <div>
+                                        <h5 class="ota-card-title">
+                                            <i class="bx bx-history"></i>
+                                            <span>Histórico Recente</span>
+                                        </h5>
+                                        <p class="ota-card-desc">Último backup: <strong id="bkpUltimoTxt"><?= htmlspecialchars($bkpUltimoEm, ENT_QUOTES, 'UTF-8') ?></strong></p>
+                                        <div id="bkpHistLista" class="bkp-hist-list">
+                                            <?php if (empty($bkpHist)) : ?>
+                                                <div class="bkp-hist-empty">Nenhum backup disparado por esta aba ainda.</div>
+                                            <?php else : ?>
+                                                <?php foreach (array_slice($bkpHist, 0, 6) as $hi) : ?>
+                                                    <div class="bkp-hist-item">
+                                                        <strong><?= htmlspecialchars((string) ($hi['arquivo'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong>
+                                                        <span><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) ($hi['em'] ?? 'now'))), ENT_QUOTES, 'UTF-8') ?> • <?= (int) ($hi['tamanho_kb'] ?? 0) ?> KB • <?= htmlspecialchars((string) ($hi['origem'] ?? 'manual'), ENT_QUOTES, 'UTF-8') ?></span>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -5540,6 +5664,7 @@
                 produtos: '#menu2',
                 notificacoes: '#menu3',
                 atualizacoes: '#menu4',
+                backup: '#menuBackup',
                 os: '#menu5',
                 vendas: '#menu5',
                 api: '#menu6',
@@ -6459,4 +6584,264 @@
             }
         });
     });
+</script>
+<style>
+    .bkp-hero-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 18px 20px;
+        box-sizing: border-box;
+    }
+    html.mapos-theme-dark .bkp-hero-card,
+    body.dark .bkp-hero-card {
+        background: #1e2230;
+        border-color: #334155;
+        color: #f1f5f9;
+    }
+    .bkp-brand-icon { background: #1e293b !important; color: #ffffff !important; }
+    .bkp-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+        border: 1px solid #cbd5e1;
+        background: #f1f5f9;
+        color: #334155;
+    }
+    .bkp-status-pill.is-ok {
+        background: #ecfdf5;
+        border-color: #86efac;
+        color: #166534;
+    }
+    .bkp-action-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+    }
+    .bkp-action-grid .button.btn {
+        width: 100%;
+        justify-content: flex-start !important;
+        box-sizing: border-box;
+        margin: 0;
+    }
+    .bkp-action-grid .button__icon { flex: 0 0 auto !important; }
+    .bkp-action-grid .button__text2 {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex: 1 1 auto;
+    }
+    .bkp-install-guide {
+        margin-top: 14px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        background: #f8fafc;
+        color: #1e293b;
+    }
+    .bkp-install-guide summary {
+        cursor: pointer;
+        font-weight: 700;
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .bkp-guide-steps {
+        margin: 10px 0 2px 18px;
+        font-size: 12.5px;
+        line-height: 1.65;
+    }
+    .bkp-copy-btn {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #0f172a;
+        border-radius: 6px;
+        padding: 1px 7px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        margin-left: 4px;
+    }
+    .bkp-form-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-top: 10px;
+    }
+    .bkp-switch-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .bkp-switch-row input { width: 16px; height: 16px; margin: 0; flex: 0 0 auto; }
+    .bkp-field-pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .bkp-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 0;
+        font-size: 12px;
+        font-weight: 700;
+        min-width: 0;
+    }
+    .bkp-field input, .bkp-field select {
+        width: 100% !important;
+        max-width: 100%;
+        box-sizing: border-box;
+        height: 36px;
+        margin: 0;
+    }
+    .bkp-hist-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 8px;
+        max-height: 220px;
+        overflow-y: auto;
+    }
+    .bkp-hist-item {
+        padding: 7px 10px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #f8fafc;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+    .bkp-hist-item strong { font-size: 12px; word-break: break-all; }
+    .bkp-hist-item span { font-size: 11px; color: #64748b; }
+    .bkp-hist-empty { font-size: 12.5px; color: #64748b; padding: 8px 0; }
+    html.mapos-theme-dark .bkp-install-guide,
+    html.mapos-theme-dark .bkp-hist-item {
+        background: #1e2230;
+        border-color: #334155;
+        color: #e2e8f0;
+    }
+    html.mapos-theme-dark .bkp-status-pill.is-off {
+        background: #1e2230;
+        border-color: #475569;
+        color: #cbd5e1;
+    }
+    html.mapos-theme-dark .bkp-status-pill.is-ok {
+        background: #064e3b;
+        border-color: #10b981;
+        color: #a7f3d0;
+    }
+    html.mapos-theme-dark .bkp-copy-btn {
+        background: #0f172a;
+        border-color: #475569;
+        color: #f8fafc;
+    }
+    @media (max-width: 960px) {
+        .bkp-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px) {
+        .bkp-action-grid { grid-template-columns: 1fr; }
+        .bkp-field-pair { grid-template-columns: 1fr; }
+    }
+</style>
+<script>
+    (function ($) {
+        function setExtBadge(st) {
+            var $b = $('#bkpExtStatusBadge');
+            if (!$b.length) return;
+            if (st && st.installed) {
+                $b.removeClass('is-off').addClass('is-ok')
+                    .html('<i class="bx bx-check-circle"></i><span>Extensão conectada</span>');
+            }
+        }
+        document.addEventListener('mapos:backup-ext-ready', function (ev) {
+            setExtBadge(ev.detail);
+        });
+        $(function () {
+            if (window.MaposBackupBridge) {
+                setExtBadge(window.MaposBackupBridge.getState());
+                window.MaposBackupBridge.ping();
+            }
+            if (window.location.search.indexOf('tab=backup') !== -1 || window.location.hash === '#menuBackup') {
+                $('a[href="#menuBackup"]').tab('show');
+            }
+            $('.bkp-copy-btn').on('click', function () {
+                var txt = $(this).attr('data-copy') || '';
+                if (navigator.clipboard && txt) {
+                    navigator.clipboard.writeText(txt).then(function () {
+                        if (window.showMaposToast) window.showMaposToast('Copiado: ' + txt, 'success', 1800);
+                    });
+                }
+            });
+            $('#btnBkpSalvarCfg').on('click', function () {
+                var $btn = $(this).prop('disabled', true);
+                $.ajax({
+                    url: '<?= site_url('mapos/salvarBackupAutoConfig') ?>',
+                    type: 'POST',
+                    dataType: 'json',
+                    data: {
+                        ativo: $('#bkpAutoAtivo').is(':checked') ? '1' : '0',
+                        frequencia: $('#bkpAutoFreq').val() || 'diario',
+                        subpasta_padrao: ($('#bkpAutoSubpasta').val() || '').trim() || 'MapOS-Backups',
+                        organizar_por_mes: $('#bkpAutoOrgMes').is(':checked') ? '1' : '0'
+                    }
+                }).done(function (res) {
+                    if (res && res.ok) {
+                        if (res.config && res.config.subpasta_padrao) $('#bkpAutoSubpasta').val(res.config.subpasta_padrao);
+                        if (window.showMaposToast) window.showMaposToast(res.message || 'Salvo!', 'success', 2500);
+                    } else if (window.showMaposToast) {
+                        window.showMaposToast((res && res.message) || 'Erro ao salvar.', 'error', 2800);
+                    }
+                }).fail(function () {
+                    if (window.showMaposToast) window.showMaposToast('Falha ao salvar preferências de backup.', 'error', 2800);
+                }).always(function () {
+                    $btn.prop('disabled', false);
+                });
+            });
+            $('#btnBkpTestarAgora').on('click', function () {
+                var $btn = $(this).prop('disabled', true);
+                var sub = ($('#bkpAutoSubpasta').val() || '').trim() || 'MapOS-Backups';
+                var org = $('#bkpAutoOrgMes').is(':checked');
+                if (window.MaposBackupBridge && window.MaposBackupBridge.getState().installed) {
+                    window.MaposBackupBridge.trigger({
+                        url: '<?= site_url('mapos/backupAutoDownload?origem=teste') ?>',
+                        subpasta: sub,
+                        organizarPorMes: org,
+                        origem: 'teste'
+                    }, function (res) {
+                        $btn.prop('disabled', false);
+                        if (res && res.ok) {
+                            if (window.showMaposToast) window.showMaposToast('Backup salvo sem prompt em Downloads/' + res.filename, 'success', 4200);
+                            setTimeout(function () {
+                                $.getJSON('<?= site_url('mapos/backupAutoConfig') ?>', function (j) {
+                                    if (j && j.ok && j.config && j.config.ultimo_backup_em) {
+                                        $('#bkpUltimoTxt').text(j.config.ultimo_backup_em);
+                                    }
+                                });
+                            }, 800);
+                        } else if (window.showMaposToast) {
+                            window.showMaposToast((res && res.error) || 'Não foi possível acionar a extensão.', 'warning', 3500);
+                        }
+                    });
+                } else {
+                    $btn.prop('disabled', false);
+                    if (window.showMaposToast) {
+                        window.showMaposToast('Instale a extensão primeiro para salvar sem perguntar onde guardar.', 'info', 3500);
+                    }
+                }
+            });
+        });
+    })(jQuery);
 </script>
