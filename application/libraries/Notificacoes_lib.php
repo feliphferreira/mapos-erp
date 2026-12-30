@@ -3,15 +3,30 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 /**
- * Biblioteca unificada da Central de Notificações Flutuante ERP.
- * Reúne ocorrências pendentes de múltiplos módulos respeitando permissões.
+ * Biblioteca unificada da Central de Notificações Flutuante ERP (v2).
+ * Reúne ocorrências pendentes de múltiplos módulos respeitando permissões,
+ * preferências por usuário, snooze/visto hoje e cobrança WhatsApp no Financeiro.
  */
 class Notificacoes_lib
 {
     private const MAX_ITENS_POR_MODULO = 20;
 
+    private const MODULOS_PERMITIDOS = [
+        'agenda',
+        'pos_servico',
+        'financeiro',
+        'os',
+        'estoque',
+        'pedido_compra',
+    ];
+
+    private const INTERVALOS_PERMITIDOS = [0, 120, 180, 300];
+
     /** @var CI_Controller */
     private $CI;
+
+    /** @var bool */
+    private static $schemaChecked = false;
 
     public function __construct()
     {
@@ -19,50 +34,373 @@ class Notificacoes_lib
     }
 
     /**
+     * Garante tabelas auxiliares da Central de Notificações com cache de sessão isolado por banco.
+     */
+    public function ensureSchema(): void
+    {
+        if (self::$schemaChecked) {
+            return;
+        }
+        $dbName = (string) ($this->CI->db->database ?? 'default');
+        $sessKey = 'notif_hub_schema_v1_' . $dbName;
+        if ($this->CI->session->userdata($sessKey) === '1'
+            && $this->CI->db->table_exists('notificacoes_preferencias')
+            && $this->CI->db->table_exists('notificacoes_estado')
+            && $this->CI->db->table_exists('notificacoes_cobrancas_log')
+        ) {
+            self::$schemaChecked = true;
+            return;
+        }
+
+        if (! $this->CI->db->table_exists('notificacoes_preferencias')) {
+            $this->CI->db->query("
+                CREATE TABLE IF NOT EXISTS `notificacoes_preferencias` (
+                    `usuario_id` INT NOT NULL,
+                    `modulos_ocultos` TEXT NULL,
+                    `som_ativo` TINYINT(1) NOT NULL DEFAULT 0,
+                    `desktop_ativo` TINYINT(1) NOT NULL DEFAULT 0,
+                    `intervalo_seg` SMALLINT UNSIGNED NOT NULL DEFAULT 180,
+                    `updated_at` DATETIME NOT NULL,
+                    PRIMARY KEY (`usuario_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
+        }
+
+        if (! $this->CI->db->table_exists('notificacoes_estado')) {
+            $this->CI->db->query("
+                CREATE TABLE IF NOT EXISTS `notificacoes_estado` (
+                    `id` INT NOT NULL AUTO_INCREMENT,
+                    `usuario_id` INT NOT NULL,
+                    `item_chave` VARCHAR(80) NOT NULL,
+                    `acao` VARCHAR(20) NOT NULL,
+                    `ocultar_ate` DATETIME NOT NULL,
+                    `created_at` DATETIME NOT NULL,
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `uq_notif_user_item` (`usuario_id`, `item_chave`),
+                    KEY `idx_notif_ocultar_ate` (`ocultar_ate`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
+        }
+
+        if (! $this->CI->db->table_exists('notificacoes_cobrancas_log')) {
+            $this->CI->db->query("
+                CREATE TABLE IF NOT EXISTS `notificacoes_cobrancas_log` (
+                    `id` INT NOT NULL AUTO_INCREMENT,
+                    `lancamento_id` INT NOT NULL,
+                    `usuario_id` INT NULL,
+                    `enviado_em` DATETIME NOT NULL,
+                    PRIMARY KEY (`id`),
+                    KEY `idx_notif_cobranca_lanc` (`lancamento_id`, `enviado_em`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
+        }
+
+        $this->CI->session->set_userdata($sessKey, '1');
+        self::$schemaChecked = true;
+    }
+
+    public function obterPreferenciasUsuario(int $usuarioId): array
+    {
+        $padrao = [
+            'modulos_ocultos' => [],
+            'som_ativo' => false,
+            'desktop_ativo' => false,
+            'intervalo_seg' => 180,
+        ];
+
+        if ($usuarioId <= 0) {
+            return $padrao;
+        }
+
+        try {
+            $this->ensureSchema();
+            $row = $this->CI->db
+                ->where('usuario_id', $usuarioId)
+                ->limit(1)
+                ->get('notificacoes_preferencias')
+                ->row();
+            if (! $row) {
+                return $padrao;
+            }
+
+            $ocultos = [];
+            $decoded = json_decode((string) ($row->modulos_ocultos ?? '[]'), true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $id) {
+                    if (is_string($id) && in_array($id, self::MODULOS_PERMITIDOS, true)) {
+                        $ocultos[] = $id;
+                    }
+                }
+            }
+            $intervalo = (int) ($row->intervalo_seg ?? 180);
+            if (! in_array($intervalo, self::INTERVALOS_PERMITIDOS, true)) {
+                $intervalo = 180;
+            }
+
+            return [
+                'modulos_ocultos' => array_values(array_unique($ocultos)),
+                'som_ativo' => ((int) ($row->som_ativo ?? 0)) === 1,
+                'desktop_ativo' => ((int) ($row->desktop_ativo ?? 0)) === 1,
+                'intervalo_seg' => $intervalo,
+            ];
+        } catch (\Throwable $e) {
+            log_message('debug', 'Notificacoes_lib::obterPreferenciasUsuario - ' . $e->getMessage());
+            return $padrao;
+        }
+    }
+
+    public function salvarPreferenciasUsuario(int $usuarioId, array $dados): array
+    {
+        $this->ensureSchema();
+
+        $ocultosRaw = $dados['modulos_ocultos'] ?? [];
+        if (is_string($ocultosRaw)) {
+            $decoded = json_decode($ocultosRaw, true);
+            $ocultosRaw = is_array($decoded) ? $decoded : [];
+        }
+        $ocultos = [];
+        if (is_array($ocultosRaw)) {
+            foreach ($ocultosRaw as $id) {
+                if (is_string($id) && in_array($id, self::MODULOS_PERMITIDOS, true)) {
+                    $ocultos[] = $id;
+                }
+            }
+        }
+        $ocultos = array_values(array_unique($ocultos));
+
+        $somAtivo = ! empty($dados['som_ativo']) && (string) $dados['som_ativo'] !== '0' && $dados['som_ativo'] !== 'false' ? 1 : 0;
+        $desktopAtivo = ! empty($dados['desktop_ativo']) && (string) $dados['desktop_ativo'] !== '0' && $dados['desktop_ativo'] !== 'false' ? 1 : 0;
+        $intervalo = (int) ($dados['intervalo_seg'] ?? 180);
+        if (! in_array($intervalo, self::INTERVALOS_PERMITIDOS, true)) {
+            $intervalo = 180;
+        }
+
+        $agora = date('Y-m-d H:i:s');
+        $payload = [
+            'usuario_id' => $usuarioId,
+            'modulos_ocultos' => json_encode($ocultos),
+            'som_ativo' => $somAtivo,
+            'desktop_ativo' => $desktopAtivo,
+            'intervalo_seg' => $intervalo,
+            'updated_at' => $agora,
+        ];
+
+        $existe = $this->CI->db
+            ->where('usuario_id', $usuarioId)
+            ->limit(1)
+            ->get('notificacoes_preferencias')
+            ->num_rows() > 0;
+
+        if ($existe) {
+            $this->CI->db->where('usuario_id', $usuarioId)->update('notificacoes_preferencias', $payload);
+        } else {
+            $this->CI->db->insert('notificacoes_preferencias', $payload);
+        }
+
+        return [
+            'modulos_ocultos' => $ocultos,
+            'som_ativo' => $somAtivo === 1,
+            'desktop_ativo' => $desktopAtivo === 1,
+            'intervalo_seg' => $intervalo,
+        ];
+    }
+
+    public function registrarAcaoItem(int $usuarioId, string $itemChave, string $acao): array
+    {
+        $this->ensureSchema();
+
+        $itemChave = preg_replace('/[^a-zA-Z0-9_\-:]/', '', trim($itemChave));
+        if ($usuarioId <= 0 || $itemChave === '' || strlen($itemChave) > 80) {
+            return ['ok' => false, 'message' => 'Item inválido'];
+        }
+        if (! in_array($acao, ['adiar_2h', 'visto_hoje'], true)) {
+            return ['ok' => false, 'message' => 'Ação inválida'];
+        }
+
+        $agora = date('Y-m-d H:i:s');
+        $ocultarAte = $acao === 'adiar_2h'
+            ? date('Y-m-d H:i:s', time() + 7200)
+            : date('Y-m-d 23:59:59');
+
+        $sql = "INSERT INTO `notificacoes_estado` (`usuario_id`, `item_chave`, `acao`, `ocultar_ate`, `created_at`)
+                VALUES (?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE `acao` = VALUES(`acao`), `ocultar_ate` = VALUES(`ocultar_ate`), `created_at` = VALUES(`created_at`)";
+        $this->CI->db->query($sql, [$usuarioId, $itemChave, $acao, $ocultarAte, $agora]);
+
+        return [
+            'ok' => true,
+            'item_chave' => $itemChave,
+            'acao' => $acao,
+            'ocultar_ate' => $ocultarAte,
+            'ocultas_count' => $this->contarOcultasUsuario($usuarioId),
+        ];
+    }
+
+    public function restaurarOcultasUsuario(int $usuarioId): int
+    {
+        $this->ensureSchema();
+        if ($usuarioId <= 0) {
+            return 0;
+        }
+        $this->CI->db
+            ->where('usuario_id', $usuarioId)
+            ->where('ocultar_ate >=', date('Y-m-d H:i:s'))
+            ->delete('notificacoes_estado');
+
+        return (int) $this->CI->db->affected_rows();
+    }
+
+    public function registrarCobrancaFinanceiro(int $lancamentoId, int $usuarioId): bool
+    {
+        $this->ensureSchema();
+        if ($lancamentoId <= 0) {
+            return false;
+        }
+        return (bool) $this->CI->db->insert('notificacoes_cobrancas_log', [
+            'lancamento_id' => $lancamentoId,
+            'usuario_id' => $usuarioId > 0 ? $usuarioId : null,
+            'enviado_em' => date('Y-m-d H:i:s'),
+        ]);
+    }
+
+    private function contarOcultasUsuario(int $usuarioId): int
+    {
+        if ($usuarioId <= 0 || ! $this->CI->db->table_exists('notificacoes_estado')) {
+            return 0;
+        }
+
+        return (int) $this->CI->db
+            ->where('usuario_id', $usuarioId)
+            ->where('ocultar_ate >=', date('Y-m-d H:i:s'))
+            ->count_all_results('notificacoes_estado');
+    }
+
+    private function obterMapaOcultos(int $usuarioId): array
+    {
+        if ($usuarioId <= 0) {
+            return [];
+        }
+        try {
+            $agora = date('Y-m-d H:i:s');
+            // Limpeza ocasional leve de registros vencidos
+            if (mt_rand(1, 20) === 1) {
+                $this->CI->db->where('ocultar_ate <', $agora)->delete('notificacoes_estado');
+            }
+            $rows = $this->CI->db
+                ->select('item_chave, acao, ocultar_ate')
+                ->where('usuario_id', $usuarioId)
+                ->where('ocultar_ate >=', $agora)
+                ->get('notificacoes_estado')
+                ->result();
+            $map = [];
+            foreach ($rows as $r) {
+                $map[(string) $r->item_chave] = (string) $r->ocultar_ate;
+            }
+            return $map;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
      * Retorna resumo agrupado por módulo para o usuário autenticado.
      */
     public function obterResumoUsuario(): array
     {
+        $usuarioId = (int) $this->CI->session->userdata('id_admin');
+        try {
+            $this->ensureSchema();
+        } catch (\Throwable $e) {
+            log_message('debug', 'Notificacoes_lib::ensureSchema - ' . $e->getMessage());
+        }
+
+        $preferencias = $this->obterPreferenciasUsuario($usuarioId);
+        $modulosOcultos = $preferencias['modulos_ocultos'];
+        $ocultosMap = $this->obterMapaOcultos($usuarioId);
+
         $modulos = [];
+        $catalogoModulos = [];
         $totalGeral = 0;
         $totalUrgentes = 0;
+        $ocultasNoResultado = 0;
 
-        $coletores = [
-            'coletarAgenda',
-            'coletarPosServico',
-            'coletarFinanceiro',
-            'coletarOs',
-            'coletarEstoque',
-            'coletarPedidosCompra',
+        $definicoes = [
+            ['id' => 'agenda', 'perm' => 'vAgenda', 'titulo' => 'Agenda', 'icone' => 'bx-calendar-event', 'cor' => '#6366f1', 'metodo' => 'coletarAgenda'],
+            ['id' => 'pos_servico', 'perm' => 'vPosServico', 'titulo' => 'Pós-Serviço', 'icone' => 'bx-heart-circle', 'cor' => '#10b981', 'metodo' => 'coletarPosServico'],
+            ['id' => 'financeiro', 'perm' => 'vLancamento', 'titulo' => 'Financeiro', 'icone' => 'bx-wallet', 'cor' => '#f59e0b', 'metodo' => 'coletarFinanceiro'],
+            ['id' => 'os', 'perm' => 'vOs', 'titulo' => 'Ordens de Serviço', 'icone' => 'bx-wrench', 'cor' => '#3b82f6', 'metodo' => 'coletarOs'],
+            ['id' => 'estoque', 'perm' => 'vProduto', 'titulo' => 'Estoque Crítico', 'icone' => 'bx-package', 'cor' => '#ea580c', 'metodo' => 'coletarEstoque'],
+            ['id' => 'pedido_compra', 'perm' => 'vPedidoCompra', 'titulo' => 'Pedidos de Clientes', 'icone' => 'bx-notepad', 'cor' => '#8b5cf6', 'metodo' => 'coletarPedidosCompra'],
         ];
 
-        foreach ($coletores as $metodo) {
+        foreach ($definicoes as $def) {
+            if (! $this->temPermissao($def['perm'])) {
+                continue;
+            }
+            $habilitado = ! in_array($def['id'], $modulosOcultos, true);
+            $modulo = null;
+            $totalBruto = 0;
+
             try {
-                $modulo = $this->{$metodo}();
-                if (! is_array($modulo) || empty($modulo['itens'])) {
+                $modulo = $this->{$def['metodo']}();
+                if (is_array($modulo) && ! empty($modulo['itens'])) {
+                    $totalBruto = count($modulo['itens']);
+                }
+            } catch (\Throwable $e) {
+                log_message('debug', 'Notificacoes_lib::' . $def['metodo'] . ' - ' . $e->getMessage());
+            }
+
+            $catalogoModulos[] = [
+                'id' => $def['id'],
+                'titulo' => $def['titulo'],
+                'icone' => $def['icone'],
+                'cor' => $def['cor'],
+                'habilitado' => $habilitado,
+                'total_bruto' => $totalBruto,
+            ];
+
+            if (! $habilitado || ! is_array($modulo) || empty($modulo['itens'])) {
+                continue;
+            }
+
+            $visiveis = [];
+            foreach ($modulo['itens'] as $it) {
+                $chave = (string) ($it['id'] ?? '');
+                if ($chave !== '' && isset($ocultosMap[$chave])) {
+                    $ocultasNoResultado++;
                     continue;
                 }
-                $modulo['total'] = count($modulo['itens']);
-                $urgentes = 0;
-                foreach ($modulo['itens'] as $it) {
-                    if (! empty($it['urgente'])) {
-                        $urgentes++;
-                    }
-                }
-                $modulo['urgentes'] = $urgentes;
-                $totalGeral += $modulo['total'];
-                $totalUrgentes += $urgentes;
-                $modulos[] = $modulo;
-            } catch (\Throwable $e) {
-                log_message('debug', 'Notificacoes_lib::' . $metodo . ' - ' . $e->getMessage());
+                $visiveis[] = $it;
             }
+
+            if (empty($visiveis)) {
+                continue;
+            }
+
+            $modulo['itens'] = $visiveis;
+            $modulo['total'] = count($visiveis);
+            $urgentes = 0;
+            foreach ($visiveis as $it) {
+                if (! empty($it['urgente'])) {
+                    $urgentes++;
+                }
+            }
+            $modulo['urgentes'] = $urgentes;
+            $totalGeral += $modulo['total'];
+            $totalUrgentes += $urgentes;
+            $modulos[] = $modulo;
         }
+
+        $ocultasTotal = max($ocultasNoResultado, $this->contarOcultasUsuario($usuarioId));
 
         return [
             'ok' => true,
             'total' => $totalGeral,
             'urgentes' => $totalUrgentes,
+            'ocultas_count' => $ocultasTotal,
             'gerado_em' => date('Y-m-d H:i:s'),
+            'preferencias' => $preferencias,
+            'catalogo_modulos' => $catalogoModulos,
             'modulos' => $modulos,
         ];
     }
@@ -120,11 +458,18 @@ class Notificacoes_lib
         return $this->normalizarTelefone($telefone);
     }
 
+    private function obterNomeEmitente(): string
+    {
+        $this->CI->load->model('Mapos_model');
+        $emitente = $this->CI->Mapos_model->getEmitente();
+
+        return $this->limparTexto(
+            ($emitente && ! empty($emitente->nome)) ? $emitente->nome : ($this->CI->config->item('app_name') ?: 'Map-OS')
+        );
+    }
+
     private function coletarAgenda(): ?array
     {
-        if (! $this->temPermissao('vAgenda')) {
-            return null;
-        }
         if (! $this->CI->db->table_exists('agenda_eventos')) {
             return null;
         }
@@ -237,10 +582,6 @@ class Notificacoes_lib
 
     private function coletarPosServico(): ?array
     {
-        if (! $this->temPermissao('vPosServico')) {
-            return null;
-        }
-
         $this->CI->load->model('Pos_servico_model', 'pos_servico_model');
         if (method_exists($this->CI->pos_servico_model, 'ensureSchema')) {
             $this->CI->pos_servico_model->ensureSchema();
@@ -251,11 +592,7 @@ class Notificacoes_lib
             return null;
         }
 
-        $this->CI->load->model('Mapos_model');
-        $emitente = $this->CI->Mapos_model->getEmitente();
-        $nomeEmitente = $this->limparTexto(
-            ($emitente && ! empty($emitente->nome)) ? $emitente->nome : ($this->CI->config->item('app_name') ?: 'Map-OS')
-        );
+        $nomeEmitente = $this->obterNomeEmitente();
 
         $pendentes = $this->CI->pos_servico_model->getListaPosServico([
             'janela' => 'elegiveis',
@@ -493,20 +830,19 @@ class Notificacoes_lib
 
     private function coletarFinanceiro(): ?array
     {
-        if (! $this->temPermissao('vLancamento')) {
-            return null;
-        }
         if (! $this->CI->db->table_exists('lancamentos')) {
             return null;
         }
 
-        $liq = "CASE WHEN COALESCE(valor_desconto, 0) > 0 THEN valor_desconto WHEN COALESCE(desconto, 0) > 0 THEN GREATEST(0, valor - IF(tipo_desconto = 'porcento', (COALESCE(desconto, 0) * valor) / 100, COALESCE(desconto, 0))) ELSE valor END";
-        $sql = "SELECT idLancamentos, tipo, cliente_fornecedor, descricao, data_vencimento, forma_pgto, ({$liq}) AS valor_liquido
-                FROM lancamentos
-                WHERE baixado = 0
-                  AND data_vencimento IS NOT NULL
-                  AND DATE(data_vencimento) <= DATE_ADD(CURDATE(), INTERVAL 1 DAY)
-                ORDER BY data_vencimento ASC, idLancamentos DESC
+        $liq = "CASE WHEN COALESCE(l.valor_desconto, 0) > 0 THEN l.valor_desconto WHEN COALESCE(l.desconto, 0) > 0 THEN GREATEST(0, l.valor - IF(l.tipo_desconto = 'porcento', (COALESCE(l.desconto, 0) * l.valor) / 100, COALESCE(l.desconto, 0))) ELSE l.valor END";
+        $sql = "SELECT l.idLancamentos, l.tipo, l.cliente_fornecedor, l.descricao, l.data_vencimento, l.forma_pgto,
+                       l.clientes_id, c.celular, c.telefone, c.nomeCliente, ({$liq}) AS valor_liquido
+                FROM lancamentos l
+                LEFT JOIN clientes c ON c.idClientes = l.clientes_id
+                WHERE l.baixado = 0
+                  AND l.data_vencimento IS NOT NULL
+                  AND DATE(l.data_vencimento) <= DATE_ADD(CURDATE(), INTERVAL 1 DAY)
+                ORDER BY l.data_vencimento ASC, l.idLancamentos DESC
                 LIMIT " . self::MAX_ITENS_POR_MODULO;
 
         $query = $this->CI->db->query($sql);
@@ -515,16 +851,38 @@ class Notificacoes_lib
             return null;
         }
 
+        // Consulta registros de cobrança enviados hoje
+        $cobradosHoje = [];
+        if ($this->CI->db->table_exists('notificacoes_cobrancas_log')) {
+            $ids = array_map(static function ($r) {
+                return (int) $r->idLancamentos;
+            }, $rows);
+            if (! empty($ids)) {
+                $logs = $this->CI->db
+                    ->select('lancamento_id')
+                    ->where_in('lancamento_id', $ids)
+                    ->where('DATE(enviado_em) = CURDATE()', null, false)
+                    ->get('notificacoes_cobrancas_log')
+                    ->result();
+                foreach ($logs as $lg) {
+                    $cobradosHoje[(int) $lg->lancamento_id] = true;
+                }
+            }
+        }
+
         $hoje = date('Y-m-d');
-        $amanha = date('Y-m-d', strtotime('+1 day'));
+        $nomeEmitente = $this->obterNomeEmitente();
         $itens = [];
 
         foreach ($rows as $r) {
+            $idLanc = (int) $r->idLancamentos;
             $dataVenc = substr((string) $r->data_vencimento, 0, 10);
-            $tipo = strtolower((string) $r->tipo) === 'receita' ? 'Receita' : 'Despesa';
+            $dataVencFmt = date('d/m/Y', strtotime($dataVenc));
+            $isReceita = strtolower((string) $r->tipo) === 'receita';
+            $tipo = $isReceita ? 'Receita' : 'Despesa';
             $valorFmt = 'R$ ' . number_format((float) $r->valor_liquido, 2, ',', '.');
-            $desc = $this->limparTexto($r->descricao ?: ($tipo . ' #' . (int) $r->idLancamentos), 72);
-            $pessoa = $this->limparTexto($r->cliente_fornecedor ?? '', 52);
+            $desc = $this->limparTexto($r->descricao ?: ($tipo . ' #' . $idLanc), 72);
+            $pessoa = $this->limparTexto($r->cliente_fornecedor ?: ($r->nomeCliente ?? ''), 52);
 
             if ($dataVenc < $hoje) {
                 $dias = (int) round((strtotime($hoje) - strtotime($dataVenc)) / 86400);
@@ -541,26 +899,47 @@ class Notificacoes_lib
                 $urgente = false;
             }
 
-            $detalheParts = array_filter([$tipo . ' • ' . $valorFmt, date('d/m/Y', strtotime($dataVenc))], static function ($v) {
-                return $v !== '';
-            });
+            $detalheParts = [$tipo . ' • ' . $valorFmt, $dataVencFmt];
+            if (! empty($cobradosHoje[$idLanc])) {
+                $detalheParts[] = 'Cobrança enviada hoje';
+            }
+
+            $acoes = [];
+            if ($isReceita) {
+                $zap = $this->extrairWhatsapp((string) ($r->celular ?? ''), (string) ($r->telefone ?? ''));
+                if ($zap !== '') {
+                    $saudacao = $pessoa !== '' ? "Olá, *{$pessoa}*!" : 'Olá!';
+                    $situacao = $dataVenc < $hoje
+                        ? "identificamos o vencimento em *{$dataVencFmt}*"
+                        : ($dataVenc === $hoje ? 'lembramos do vencimento *hoje*' : "lembramos do vencimento em *{$dataVencFmt}*");
+                    $msgCobranca = "{$saudacao} Passando da *{$nomeEmitente}*: {$situacao} referente a *{$desc}*, no valor de *{$valorFmt}*. Caso já tenha efetuado o pagamento, desconsidere esta mensagem. Qualquer dúvida estamos à disposição!";
+                    $acoes[] = [
+                        'label' => 'Cobrar',
+                        'url' => 'https://api.whatsapp.com/send?phone=' . $zap . '&text=' . rawurlencode($msgCobranca),
+                        'icone' => 'bxl-whatsapp',
+                        'tipo' => 'whatsapp',
+                        'externo' => true,
+                        'cobranca_log' => ['lancamento_id' => $idLanc],
+                    ];
+                }
+            }
+
+            $acoes[] = [
+                'label' => 'Abrir Financeiro',
+                'url' => site_url('financeiro/lancamentos'),
+                'icone' => 'bx-wallet',
+                'tipo' => 'primary',
+            ];
 
             $itens[] = [
-                'id' => 'fin_' . (int) $r->idLancamentos,
+                'id' => 'fin_' . $idLanc,
                 'titulo' => $desc,
                 'subtitulo' => $pessoa !== '' ? $pessoa : $tipo,
                 'detalhe' => implode(' • ', $detalheParts),
                 'badge' => $badge,
                 'badge_tone' => $tone,
                 'urgente' => $urgente,
-                'acoes' => [
-                    [
-                        'label' => 'Abrir Financeiro',
-                        'url' => site_url('financeiro/lancamentos'),
-                        'icone' => 'bx-wallet',
-                        'tipo' => 'primary',
-                    ],
-                ],
+                'acoes' => $acoes,
             ];
         }
 
@@ -576,9 +955,6 @@ class Notificacoes_lib
 
     private function coletarOs(): ?array
     {
-        if (! $this->temPermissao('vOs')) {
-            return null;
-        }
         if (! $this->CI->db->table_exists('os')) {
             return null;
         }
@@ -662,9 +1038,6 @@ class Notificacoes_lib
 
     private function coletarEstoque(): ?array
     {
-        if (! $this->temPermissao('vProduto')) {
-            return null;
-        }
         if (! $this->CI->db->table_exists('produtos')) {
             return null;
         }
@@ -741,9 +1114,6 @@ class Notificacoes_lib
 
     private function coletarPedidosCompra(): ?array
     {
-        if (! $this->temPermissao('vPedidoCompra')) {
-            return null;
-        }
         if (! $this->CI->db->table_exists('pedidos_compra_itens')) {
             return null;
         }

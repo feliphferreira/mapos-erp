@@ -1,6 +1,8 @@
 /* ============================================================================
- * Central de Notificações Flutuante ERP (Map-OS)
- * Controla FAB animado, bolinhas por assunto e mini popup paginado.
+ * Central de Notificações Flutuante ERP v2 (Map-OS)
+ * Controla FAB animado, bolinhas por assunto, mini popup paginado,
+ * triagem (Adiar 2h / Visto hoje), preferências por usuário, cobrança
+ * WhatsApp no Financeiro, som discreto, alerta do navegador e polling.
  * ============================================================================ */
 (function () {
     'use strict';
@@ -12,6 +14,10 @@
 
     var endpoint = hub.getAttribute('data-endpoint') || '';
     var posLogEndpoint = hub.getAttribute('data-pos-log-endpoint') || '';
+    var prefEndpoint = hub.getAttribute('data-pref-endpoint') || '';
+    var acaoEndpoint = hub.getAttribute('data-acao-endpoint') || '';
+    var restoreEndpoint = hub.getAttribute('data-restore-endpoint') || '';
+    var cobrancaEndpoint = hub.getAttribute('data-cobranca-endpoint') || '';
     if (!endpoint) {
         return;
     }
@@ -25,6 +31,19 @@
     var cardIcon = document.getElementById('maposNotifCardIconEl');
     var cardTitle = document.getElementById('maposNotifCardTitle');
     var cardSub = document.getElementById('maposNotifCardSub');
+    var itemView = document.getElementById('maposNotifItemView');
+    var prefsView = document.getElementById('maposNotifPrefsView');
+    var prefsBtn = document.getElementById('maposNotifPrefsBtn');
+    var prefsModulesWrap = document.getElementById('maposNotifPrefsModules');
+    var prefSound = document.getElementById('maposNotifPrefSound');
+    var prefDesktop = document.getElementById('maposNotifPrefDesktop');
+    var prefInterval = document.getElementById('maposNotifPrefInterval');
+    var desktopHint = document.getElementById('maposNotifDesktopHint');
+    var restoreWrap = document.getElementById('maposNotifRestoreWrap');
+    var restoreBtn = document.getElementById('maposNotifRestoreBtn');
+    var restoreText = document.getElementById('maposNotifRestoreText');
+    var prefsBackBtn = document.getElementById('maposNotifPrefsBackBtn');
+    var prefsSaveBtn = document.getElementById('maposNotifPrefsSaveBtn');
     var cardBadge = document.getElementById('maposNotifItemBadge');
     var cardCounter = document.getElementById('maposNotifPageCounter');
     var cardItemTitle = document.getElementById('maposNotifItemTitle');
@@ -36,17 +55,32 @@
     var cardFooter = document.getElementById('maposNotifCardFooter');
     var prevBtn = document.getElementById('maposNotifPrevBtn');
     var nextBtn = document.getElementById('maposNotifNextBtn');
+    var snooze2hBtn = document.getElementById('maposNotifSnooze2hBtn');
+    var seenTodayBtn = document.getElementById('maposNotifSeenTodayBtn');
     var closeCardBtn = document.getElementById('maposNotifCloseCardBtn');
     var refreshBtn = document.getElementById('maposNotifRefreshBtn');
 
     var state = {
         modulos: [],
+        catalogo: [],
+        preferencias: {
+            modulos_ocultos: [],
+            som_ativo: false,
+            desktop_ativo: false,
+            intervalo_seg: 180
+        },
         total: 0,
         urgentes: 0,
+        ocultasCount: 0,
         expanded: false,
         activeModuleId: null,
+        showingPrefs: false,
         pageByModule: {},
-        loading: false
+        seenIds: {},
+        initialized: false,
+        loading: false,
+        lastFetchAt: 0,
+        pollTimer: null
     };
 
     function createEl(tag, className, text) {
@@ -58,6 +92,96 @@
             el.textContent = text;
         }
         return el;
+    }
+
+    function showToast(msg, type) {
+        if (window.showMaposToast) {
+            window.showMaposToast(msg, type || 'info', 2200);
+        }
+    }
+
+    function ajaxPost(url, data, onDone, onFail) {
+        if (!url) {
+            return;
+        }
+        if (window.jQuery && window.jQuery.ajax) {
+            window.jQuery.ajax({
+                url: url,
+                type: 'POST',
+                dataType: 'json',
+                data: data || {}
+            }).done(function (res) {
+                if (typeof onDone === 'function') {
+                    onDone(res);
+                }
+            }).fail(function () {
+                if (typeof onFail === 'function') {
+                    onFail();
+                }
+            });
+            return;
+        }
+        fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: new URLSearchParams(data || {}).toString()
+        })
+            .then(function (r) { return r.json(); })
+            .then(function (res) { if (typeof onDone === 'function') onDone(res); })
+            .catch(function () { if (typeof onFail === 'function') onFail(); });
+    }
+
+    function playSoftChime() {
+        try {
+            var AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) {
+                return;
+            }
+            var ctx = new AudioCtx();
+            var now = ctx.currentTime;
+            var notes = [587.33, 880];
+            notes.forEach(function (freq, i) {
+                var osc = ctx.createOscillator();
+                var gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.0001, now + i * 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.055, now + i * 0.1 + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.1 + 0.22);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + i * 0.1);
+                osc.stop(now + i * 0.1 + 0.24);
+            });
+        } catch (err) {
+            // Navegador pode bloquear áudio sem interação prévia
+        }
+    }
+
+    function notifyDesktop(modId, modTitulo, itemTitulo) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') {
+            return;
+        }
+        try {
+            var n = new Notification('Map-OS ERP — ' + modTitulo, {
+                body: itemTitulo || 'Nova pendência disponível.',
+                tag: 'mapos-notif-hub'
+            });
+            n.onclick = function () {
+                window.focus();
+                if (modId) {
+                    openModule(modId);
+                }
+                n.close();
+            };
+        } catch (err) {
+            // Ignora erro silenciosamente
+        }
     }
 
     function getActiveModule() {
@@ -72,20 +196,77 @@
         return null;
     }
 
+    function updateHubClasses() {
+        var hasCard = Boolean(state.expanded && (state.showingPrefs || state.activeModuleId));
+        var isQuiet = (state.total <= 0);
+        hub.classList.toggle('is-expanded', state.expanded);
+        hub.classList.toggle('has-card', hasCard);
+        hub.classList.toggle('has-urgent', state.urgentes > 0 && !isQuiet);
+        hub.classList.toggle('is-quiet', isQuiet);
+
+        if (fabBtn) {
+            fabBtn.setAttribute('aria-expanded', state.expanded ? 'true' : 'false');
+        }
+        if (card) {
+            card.setAttribute('aria-hidden', hasCard ? 'false' : 'true');
+        }
+        if (prefsBtn) {
+            prefsBtn.classList.toggle('is-active', state.showingPrefs);
+        }
+        if (itemView) {
+            itemView.hidden = state.showingPrefs;
+        }
+        if (prefsView) {
+            prefsView.hidden = !state.showingPrefs;
+        }
+
+        var rows = bubblesWrap ? bubblesWrap.querySelectorAll('.mapos-notif-bubble-row') : [];
+        for (var i = 0; i < rows.length; i++) {
+            var mid = rows[i].getAttribute('data-module-id');
+            rows[i].classList.toggle('is-active', (!state.showingPrefs && mid === state.activeModuleId) || (state.showingPrefs && mid === '__prefs__'));
+        }
+    }
+
     function renderBubbles() {
         if (!bubblesWrap) {
             return;
         }
         bubblesWrap.innerHTML = '';
 
-        var total = state.modulos.length;
+        var totalRows = state.modulos.length + 1;
+
+        // Bolinha neutra de Preferências no topo da pilha
+        var prefRow = createEl('div', 'mapos-notif-bubble-row mapos-notif-bubble-row--prefs');
+        prefRow.style.setProperty('--idx', String(totalRows - 1));
+        prefRow.style.setProperty('--nh-mod-color', '#475569');
+        prefRow.setAttribute('data-module-id', '__prefs__');
+
+        var prefLbl = createEl('button', 'mapos-notif-bubble-label', 'Preferências');
+        prefLbl.type = 'button';
+        prefLbl.setAttribute('aria-label', 'Abrir preferências de notificações');
+
+        var prefB = createEl('button', 'mapos-notif-bubble-btn mapos-notif-bubble-btn--prefs');
+        prefB.type = 'button';
+        prefB.title = 'Preferências';
+        prefB.setAttribute('aria-label', 'Preferências de notificações');
+        prefB.appendChild(createEl('i', 'bx bx-slider-alt'));
+
+        function onOpenPrefs(e) {
+            e.stopPropagation();
+            openPrefs();
+        }
+        prefLbl.addEventListener('click', onOpenPrefs);
+        prefB.addEventListener('click', onOpenPrefs);
+        prefRow.appendChild(prefLbl);
+        prefRow.appendChild(prefB);
+        bubblesWrap.appendChild(prefRow);
+
         state.modulos.forEach(function (mod, idx) {
             var row = createEl('div', 'mapos-notif-bubble-row');
-            if (state.activeModuleId === mod.id) {
+            if (!state.showingPrefs && state.activeModuleId === mod.id) {
                 row.classList.add('is-active');
             }
-            // Delay escalonado de baixo para cima
-            var delayIndex = Math.max(0, total - 1 - idx);
+            var delayIndex = Math.max(0, state.modulos.length - 1 - idx);
             row.style.setProperty('--idx', String(delayIndex));
             row.style.setProperty('--nh-mod-color', mod.cor || '#4f46e5');
             row.setAttribute('data-module-id', mod.id);
@@ -96,21 +277,17 @@
 
             var btn = createEl('button', 'mapos-notif-bubble-btn');
             btn.type = 'button';
-            btn.title = mod.titulo + ' (' + mod.total + ')';
+            btn.title = mod.titulo;
             btn.setAttribute('aria-label', mod.titulo + ': ' + mod.total);
-
-            var icon = createEl('i', 'bx ' + (mod.icone || 'bx-bell'));
-            btn.appendChild(icon);
+            btn.appendChild(createEl('i', 'bx ' + (mod.icone || 'bx-bell')));
 
             var countText = mod.total > 99 ? '99+' : String(mod.total);
-            var count = createEl('span', 'mapos-notif-bubble-count', countText);
-            btn.appendChild(count);
+            btn.appendChild(createEl('span', 'mapos-notif-bubble-count', countText));
 
             function onSelect(e) {
                 e.stopPropagation();
                 openModule(mod.id);
             }
-
             label.addEventListener('click', onSelect);
             btn.addEventListener('click', onSelect);
 
@@ -118,22 +295,6 @@
             row.appendChild(btn);
             bubblesWrap.appendChild(row);
         });
-    }
-
-    function updateHubClasses() {
-        hub.classList.toggle('is-expanded', state.expanded);
-        hub.classList.toggle('has-card', Boolean(state.expanded && state.activeModuleId));
-        hub.classList.toggle('has-urgent', state.urgentes > 0);
-        if (fabBtn) {
-            fabBtn.setAttribute('aria-expanded', state.expanded ? 'true' : 'false');
-        }
-        if (card) {
-            card.setAttribute('aria-hidden', state.expanded && state.activeModuleId ? 'false' : 'true');
-        }
-        var rows = bubblesWrap ? bubblesWrap.querySelectorAll('.mapos-notif-bubble-row') : [];
-        for (var i = 0; i < rows.length; i++) {
-            rows[i].classList.toggle('is-active', rows[i].getAttribute('data-module-id') === state.activeModuleId);
-        }
     }
 
     function renderDots(total, activeIdx) {
@@ -152,8 +313,7 @@
         }
         for (var i = 0; i < count; i++) {
             var realIdx = start + i;
-            var dot = createEl('span', 'mapos-notif-dot' + (realIdx === activeIdx ? ' is-active' : ''));
-            cardDots.appendChild(dot);
+            cardDots.appendChild(createEl('span', 'mapos-notif-dot' + (realIdx === activeIdx ? ' is-active' : '')));
         }
     }
 
@@ -161,15 +321,30 @@
         if (!posLog || !posLogEndpoint) {
             return;
         }
-        if (window.jQuery && window.jQuery.post) {
-            window.jQuery.post(posLogEndpoint, {
-                os_id: posLog.os_id,
-                tipo: posLog.tipo
-            });
+        ajaxPost(posLogEndpoint, { os_id: posLog.os_id, tipo: posLog.tipo });
+    }
+
+    function postCobrancaLog(cobrancaLog, item) {
+        if (!cobrancaLog || !cobrancaEndpoint) {
+            return;
         }
+        ajaxPost(cobrancaEndpoint, { lancamento_id: cobrancaLog.lancamento_id }, function (res) {
+            if (res && res.ok && item && String(item.detalhe || '').indexOf('Cobrança enviada hoje') === -1) {
+                item.detalhe = (item.detalhe ? item.detalhe + ' • ' : '') + 'Cobrança enviada hoje';
+                if (cardItemDetail) {
+                    cardItemDetail.textContent = item.detalhe;
+                    cardItemDetail.style.display = '';
+                }
+            }
+        });
     }
 
     function renderCard(animate) {
+        if (state.showingPrefs) {
+            renderPrefs();
+            return;
+        }
+
         var mod = getActiveModule();
         if (!mod || !mod.itens || !mod.itens.length) {
             state.activeModuleId = null;
@@ -277,6 +452,11 @@
                         postPosLog(acao.pos_log);
                     });
                 }
+                if (acao.cobranca_log) {
+                    a.addEventListener('click', function () {
+                        postCobrancaLog(acao.cobranca_log, item);
+                    });
+                }
                 cardFooter.appendChild(a);
             });
         }
@@ -284,19 +464,124 @@
         updateHubClasses();
     }
 
+    function renderPrefs() {
+        var accent = '#475569';
+        hub.style.setProperty('--nh-accent', '#4f46e5');
+        if (card) {
+            card.style.borderTopColor = accent;
+        }
+        if (cardIconWrap) {
+            cardIconWrap.style.background = accent;
+        }
+        if (cardIcon) {
+            cardIcon.className = 'bx bx-slider-alt';
+        }
+        if (cardTitle) {
+            cardTitle.textContent = 'Preferências';
+        }
+        if (cardSub) {
+            cardSub.textContent = 'Personalize seus alertas';
+        }
+
+        if (prefsModulesWrap) {
+            prefsModulesWrap.innerHTML = '';
+            state.catalogo.forEach(function (cat) {
+                var row = createEl('label', 'mapos-notif-pref-row');
+                var left = createEl('span', 'mapos-notif-pref-text');
+                var dot = createEl('span', 'mapos-notif-pref-dot');
+                dot.style.background = cat.cor || '#4f46e5';
+                left.appendChild(dot);
+                left.appendChild(createEl('span', '', cat.titulo));
+                if (cat.total_bruto > 0) {
+                    left.appendChild(createEl('span', 'mapos-notif-pref-count', String(cat.total_bruto)));
+                }
+
+                var cb = createEl('input', 'mapos-notif-switch');
+                cb.type = 'checkbox';
+                cb.checked = Boolean(cat.habilitado);
+                cb.setAttribute('data-pref-mod', cat.id);
+
+                row.appendChild(left);
+                row.appendChild(cb);
+                prefsModulesWrap.appendChild(row);
+            });
+        }
+
+        if (prefSound) {
+            prefSound.checked = Boolean(state.preferencias.som_ativo);
+        }
+        if (prefDesktop) {
+            prefDesktop.checked = Boolean(state.preferencias.desktop_ativo);
+        }
+        if (prefInterval) {
+            prefInterval.value = String(state.preferencias.intervalo_seg != null ? state.preferencias.intervalo_seg : 180);
+        }
+        updateDesktopHint();
+
+        if (restoreWrap && restoreText) {
+            if (state.ocultasCount > 0) {
+                restoreWrap.hidden = false;
+                restoreText.textContent = state.ocultasCount === 1
+                    ? 'Restaurar 1 oculta'
+                    : 'Restaurar ' + state.ocultasCount + ' ocultas';
+            } else {
+                restoreWrap.hidden = true;
+            }
+        }
+
+        updateHubClasses();
+    }
+
+    function updateDesktopHint() {
+        if (!desktopHint) {
+            return;
+        }
+        if (!('Notification' in window)) {
+            desktopHint.textContent = 'Este navegador não suporta alertas nativos.';
+            desktopHint.hidden = false;
+            return;
+        }
+        if (prefDesktop && prefDesktop.checked && Notification.permission === 'denied') {
+            desktopHint.textContent = 'Alertas bloqueados nas permissões do navegador.';
+            desktopHint.hidden = false;
+            return;
+        }
+        desktopHint.hidden = true;
+    }
+
+    function openPrefs() {
+        state.expanded = true;
+        state.showingPrefs = true;
+        renderPrefs();
+    }
+
+    function closePrefs() {
+        state.showingPrefs = false;
+        if (state.activeModuleId && getActiveModule()) {
+            renderCard(false);
+        } else {
+            updateHubClasses();
+        }
+    }
+
     function openModule(moduleId) {
-        if (state.activeModuleId === moduleId && state.expanded) {
+        if (moduleId === '__prefs__') {
+            openPrefs();
+            return;
+        }
+        if (state.activeModuleId === moduleId && state.expanded && !state.showingPrefs) {
             state.activeModuleId = null;
             updateHubClasses();
             return;
         }
         state.expanded = true;
+        state.showingPrefs = false;
         state.activeModuleId = moduleId;
         renderCard(true);
     }
 
     function toggleExpand() {
-        if (!state.modulos.length) {
+        if (!state.catalogo.length && !state.modulos.length) {
             return;
         }
         if (state.expanded) {
@@ -308,12 +593,14 @@
     }
 
     function closeCard() {
+        state.showingPrefs = false;
         state.activeModuleId = null;
         updateHubClasses();
     }
 
     function closeAll() {
         state.expanded = false;
+        state.showingPrefs = false;
         state.activeModuleId = null;
         updateHubClasses();
     }
@@ -325,11 +612,11 @@
         if (now - lastEscapeAt < 120) {
             return true;
         }
-        if (!state.expanded && !state.activeModuleId) {
+        if (!state.expanded && !state.activeModuleId && !state.showingPrefs) {
             return false;
         }
         lastEscapeAt = now;
-        if (state.activeModuleId) {
+        if (state.showingPrefs || state.activeModuleId) {
             closeCard();
             return true;
         }
@@ -338,6 +625,9 @@
     }
 
     function stepPage(delta) {
+        if (state.showingPrefs) {
+            return;
+        }
         var mod = getActiveModule();
         if (!mod || !mod.itens || mod.itens.length <= 1) {
             return;
@@ -351,15 +641,174 @@
         renderCard(true);
     }
 
-    function applyData(data) {
+    function handleItemAction(acao) {
+        var mod = getActiveModule();
+        if (!mod || !mod.itens || !mod.itens.length) {
+            return;
+        }
+        var idx = state.pageByModule[mod.id] || 0;
+        var item = mod.itens[idx];
+        if (!item || !item.id) {
+            return;
+        }
+
+        ajaxPost(acaoEndpoint, {
+            item_chave: item.id,
+            acao: acao
+        }, function (res) {
+            if (!res || !res.ok) {
+                showToast('Não foi possível atualizar a notificação.', 'error');
+                return;
+            }
+            mod.itens.splice(idx, 1);
+            mod.total = mod.itens.length;
+            if (item.urgente) {
+                mod.urgentes = Math.max(0, (mod.urgentes || 0) - 1);
+                state.urgentes = Math.max(0, state.urgentes - 1);
+            }
+            state.total = Math.max(0, state.total - 1);
+            state.ocultasCount = typeof res.ocultas_count === 'number' ? res.ocultas_count : (state.ocultasCount + 1);
+
+            if (fabBadge) {
+                fabBadge.textContent = state.total > 99 ? '99+' : String(state.total);
+            }
+
+            if (mod.itens.length === 0) {
+                state.modulos = state.modulos.filter(function (m) { return m.id !== mod.id; });
+                state.activeModuleId = null;
+            } else if (idx >= mod.itens.length) {
+                state.pageByModule[mod.id] = mod.itens.length - 1;
+            }
+
+            renderBubbles();
+            if (state.activeModuleId) {
+                renderCard(true);
+            } else {
+                updateHubClasses();
+            }
+            showToast(acao === 'adiar_2h' ? 'Ocorrência adiada por 2 horas.' : 'Ocorrência marcada como vista hoje.', 'success');
+        }, function () {
+            showToast('Erro ao comunicar com o servidor.', 'error');
+        });
+    }
+
+    function savePreferences() {
+        var modulosOcultos = [];
+        if (prefsModulesWrap) {
+            var cbs = prefsModulesWrap.querySelectorAll('input[data-pref-mod]');
+            for (var i = 0; i < cbs.length; i++) {
+                if (!cbs[i].checked) {
+                    modulosOcultos.push(cbs[i].getAttribute('data-pref-mod'));
+                }
+            }
+        }
+        var payload = {
+            modulos_ocultos: JSON.stringify(modulosOcultos),
+            som_ativo: prefSound && prefSound.checked ? 1 : 0,
+            desktop_ativo: prefDesktop && prefDesktop.checked ? 1 : 0,
+            intervalo_seg: prefInterval ? prefInterval.value : 180
+        };
+
+        if (prefsSaveBtn) {
+            prefsSaveBtn.disabled = true;
+        }
+        ajaxPost(prefEndpoint, payload, function (res) {
+            if (prefsSaveBtn) {
+                prefsSaveBtn.disabled = false;
+            }
+            if (res && res.ok) {
+                applyData(res, false);
+                showToast('Preferências salvas.', 'success');
+                closePrefs();
+            } else {
+                showToast('Erro ao salvar preferências.', 'error');
+            }
+        }, function () {
+            if (prefsSaveBtn) {
+                prefsSaveBtn.disabled = false;
+            }
+            showToast('Erro ao comunicar com o servidor.', 'error');
+        });
+    }
+
+    function restoreHidden() {
+        if (!restoreEndpoint) {
+            return;
+        }
+        ajaxPost(restoreEndpoint, {}, function (res) {
+            if (res && res.ok) {
+                applyData(res, false);
+                renderPrefs();
+                showToast(
+                    res.restauradas > 0
+                        ? res.restauradas + ' ocorrência(s) restaurada(s).'
+                        : 'Nenhuma ocorrência oculta para restaurar.',
+                    'success'
+                );
+            }
+        });
+    }
+
+    function schedulePolling() {
+        if (state.pollTimer) {
+            clearInterval(state.pollTimer);
+            state.pollTimer = null;
+        }
+        var seg = parseInt(state.preferencias.intervalo_seg, 10);
+        if (!seg || seg <= 0) {
+            return;
+        }
+        state.pollTimer = setInterval(function () {
+            if (document.hidden) {
+                return;
+            }
+            fetchNotifications(false, true);
+        }, seg * 1000);
+    }
+
+    function applyData(data, isPolling) {
         var modulos = (data && Array.isArray(data.modulos)) ? data.modulos : [];
+        var catalogo = (data && Array.isArray(data.catalogo_modulos)) ? data.catalogo_modulos : [];
+        if (data && data.preferencias) {
+            state.preferencias = data.preferencias;
+        }
+        state.ocultasCount = data && typeof data.ocultas_count === 'number' ? data.ocultas_count : 0;
+
+        // Detecta novos itens no polling para som/alerta nativo
+        var currentIds = {};
+        var firstNew = null;
+        modulos.forEach(function (mod) {
+            (mod.itens || []).forEach(function (it) {
+                var k = mod.id + ':' + it.id;
+                currentIds[k] = true;
+                if (state.initialized && isPolling && !state.seenIds[k] && !firstNew) {
+                    firstNew = { modId: mod.id, modTitulo: mod.titulo, titulo: it.titulo };
+                }
+            });
+        });
+        state.seenIds = currentIds;
+        state.initialized = true;
+
+        if (firstNew) {
+            if (state.preferencias.som_ativo) {
+                playSoftChime();
+            }
+            if (state.preferencias.desktop_ativo) {
+                notifyDesktop(firstNew.modId, firstNew.modTitulo, firstNew.titulo);
+            }
+        }
+
         state.modulos = modulos;
+        state.catalogo = catalogo;
         state.total = data && typeof data.total === 'number' ? data.total : 0;
         state.urgentes = data && typeof data.urgentes === 'number' ? data.urgentes : 0;
 
-        if (!modulos.length || state.total <= 0) {
+        // Mantém FAB visível em modo discreto se houver preferências/ocultas/módulos silenciados
+        var podeMostrarHub = modulos.length > 0 || state.ocultasCount > 0 || (state.preferencias.modulos_ocultos && state.preferencias.modulos_ocultos.length > 0 && catalogo.length > 0);
+        if (!podeMostrarHub) {
             hub.hidden = true;
             closeAll();
+            schedulePolling();
             return;
         }
 
@@ -367,29 +816,36 @@
             fabBadge.textContent = state.total > 99 ? '99+' : String(state.total);
         }
         if (fabBtn) {
-            fabBtn.title = state.total === 1
-                ? 'Central de Notificações: 1 pendência'
-                : 'Central de Notificações: ' + state.total + ' pendências';
+            if (state.total <= 0) {
+                fabBtn.title = 'Central de Notificações: nenhuma pendência ativa';
+            } else if (state.total === 1) {
+                fabBtn.title = 'Central de Notificações: 1 pendência';
+            } else {
+                fabBtn.title = 'Central de Notificações: ' + state.total + ' pendências';
+            }
         }
 
-        // Mantém módulo ativo se ainda existir
         if (state.activeModuleId && !getActiveModule()) {
             state.activeModuleId = null;
         }
 
         renderBubbles();
-        if (state.activeModuleId) {
+        if (state.showingPrefs) {
+            renderPrefs();
+        } else if (state.activeModuleId) {
             renderCard(false);
         }
         updateHubClasses();
         hub.hidden = false;
+        schedulePolling();
     }
 
-    function fetchNotifications(isManual) {
+    function fetchNotifications(isManual, isPolling) {
         if (state.loading) {
             return;
         }
         state.loading = true;
+        state.lastFetchAt = Date.now();
         if (isManual && refreshBtn) {
             refreshBtn.classList.add('is-spinning');
         }
@@ -410,7 +866,7 @@
             })
             .then(function (json) {
                 if (json && json.ok) {
-                    applyData(json);
+                    applyData(json, Boolean(isPolling));
                 }
             })
             .catch(function () {
@@ -428,6 +884,57 @@
         fabBtn.addEventListener('click', function (e) {
             e.stopPropagation();
             toggleExpand();
+        });
+    }
+    if (prefsBtn) {
+        prefsBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (state.showingPrefs) {
+                closePrefs();
+            } else {
+                openPrefs();
+            }
+        });
+    }
+    if (prefsBackBtn) {
+        prefsBackBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            closePrefs();
+        });
+    }
+    if (prefsSaveBtn) {
+        prefsSaveBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            savePreferences();
+        });
+    }
+    if (restoreBtn) {
+        restoreBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            restoreHidden();
+        });
+    }
+    if (prefDesktop) {
+        prefDesktop.addEventListener('change', function () {
+            if (prefDesktop.checked && 'Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission().then(function () {
+                    updateDesktopHint();
+                });
+            } else {
+                updateDesktopHint();
+            }
+        });
+    }
+    if (snooze2hBtn) {
+        snooze2hBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            handleItemAction('adiar_2h');
+        });
+    }
+    if (seenTodayBtn) {
+        seenTodayBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            handleItemAction('visto_hoje');
         });
     }
     if (prevBtn) {
@@ -451,7 +958,7 @@
     if (refreshBtn) {
         refreshBtn.addEventListener('click', function (e) {
             e.stopPropagation();
-            fetchNotifications(true);
+            fetchNotifications(true, false);
         });
     }
     if (backdrop) {
@@ -461,9 +968,14 @@
         });
     }
 
-    // Fechar ao clicar fora
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && Date.now() - state.lastFetchAt >= 60000) {
+            fetchNotifications(false, true);
+        }
+    });
+
     document.addEventListener('click', function (e) {
-        if (!state.expanded && !state.activeModuleId) {
+        if (!state.expanded && !state.activeModuleId && !state.showingPrefs) {
             return;
         }
         if (hub.contains(e.target)) {
@@ -472,19 +984,18 @@
         closeAll();
     });
 
-    // Atalhos de teclado quando aberto
     document.addEventListener('keydown', function (e) {
-        if (!state.expanded && !state.activeModuleId) {
+        if (!state.expanded && !state.activeModuleId && !state.showingPrefs) {
             return;
         }
         var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
         if (tag === 'input' || tag === 'textarea' || tag === 'select') {
             return;
         }
-        if (e.key === 'ArrowLeft' && state.activeModuleId) {
+        if (e.key === 'ArrowLeft' && state.activeModuleId && !state.showingPrefs) {
             e.preventDefault();
             stepPage(-1);
-        } else if (e.key === 'ArrowRight' && state.activeModuleId) {
+        } else if (e.key === 'ArrowRight' && state.activeModuleId && !state.showingPrefs) {
             e.preventDefault();
             stepPage(1);
         } else if (e.key === 'Escape') {
@@ -494,18 +1005,19 @@
 
     window.MaposNotifHub = {
         refresh: function () {
-            fetchNotifications(true);
+            fetchNotifications(true, false);
         },
         close: closeAll,
         handleEscape: handleEscape,
-        openModule: openModule
+        openModule: openModule,
+        openPrefs: openPrefs
     };
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {
-            fetchNotifications(false);
+            fetchNotifications(false, false);
         });
     } else {
-        fetchNotifications(false);
+        fetchNotifications(false, false);
     }
 })();

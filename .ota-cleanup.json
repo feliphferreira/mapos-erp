@@ -1,5 +1,5 @@
 {
-  "version": "5.0.1",
+  "version": "5.1.0",
   "description": "Manifesto seguro de limpeza automatica de arquivos legados removidos na v5.0.0",
   "delete_files": [
     ".github/FUNDING.yml",

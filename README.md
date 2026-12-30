@@ -2,7 +2,7 @@
 
 Sistema completo de gestão para assistências técnicas, lojas e prestadores de serviço — baseado no CodeIgniter 3 + PHP 8.3, com evolução contínua mantida por **Felipe Ferreira** (`feliphferreira/mapos-erp`).
 
-> **Versão atual:** `v5.0.1`  
+> **Versão atual:** `v5.1.0`  
 > **Compatibilidade:** PHP 8.3 • MySQL 8+ / MariaDB 10.6+
 
 ---
@@ -14,7 +14,7 @@ Sistema completo de gestão para assistências técnicas, lojas e prestadores de
 - **Vendas, Estoque e Variações de Produto** com baixa/estorno automático, controle de avarias/trocas e movimentações auditáveis.
 - **Raio-X de Produtos** com análise gerencial completa de vendas, faturamento, custo médio, margem e lucro real por item e período.
 - **Histórico de Produtos e Estoque** com linha do tempo auditável por produto reunindo entradas, saídas, O.S., vendas, devoluções, ajustes manuais e transferências entre filiais.
-- **Central de Notificações Flutuante ERP** no canto inferior direito com bolinhas animadas por assunto (**Agenda**, **Pós-Serviço**, **Financeiro**, **Ordens de Serviço**, **Estoque Crítico** e **Pedidos de Clientes**) e mini popup paginado com ações rápidas, respeitando permissões.
+- **Central de Notificações Flutuante ERP** no canto inferior direito com bolinhas animadas por assunto (**Agenda**, **Pós-Serviço**, **Financeiro**, **Ordens de Serviço**, **Estoque Crítico** e **Pedidos de Clientes**), mini popup paginado, triagem rápida (**Adiar 2h** / **Visto hoje**), botão **WhatsApp de cobrança** no Financeiro, **preferências por usuário** (módulos visíveis, som discreto, alerta do navegador e atualização automática inteligente em segundo plano).
 - **Pedido de Compra & Conferência** com gestão de prioridades, pedidos de clientes, itens comprados e devoluções ao fornecedor.
 - **Agenda & Fluxos** com visão mensal e timeline diária responsiva, recorrências e sincronização ICS.
 - **Pós-Serviço** com acompanhamento de satisfação e avaliação no Google.

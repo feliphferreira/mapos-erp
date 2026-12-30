@@ -2978,4 +2978,98 @@ class Mapos extends MY_Controller {
             ->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0')
             ->set_output(json_encode($resumo, JSON_UNESCAPED_UNICODE));
     }
+
+    public function salvarPreferenciasNotificacoes()
+    {
+        if (! $this->session->userdata('logado')) {
+            return $this->output
+                ->set_status_header(401)
+                ->set_content_type('application/json', 'utf-8')
+                ->set_output(json_encode(['ok' => false], JSON_UNESCAPED_UNICODE));
+        }
+
+        $this->load->library('notificacoes_lib');
+        $usuarioId = (int) $this->session->userdata('id_admin');
+        $this->notificacoes_lib->salvarPreferenciasUsuario($usuarioId, [
+            'modulos_ocultos' => $this->input->post('modulos_ocultos'),
+            'som_ativo' => $this->input->post('som_ativo'),
+            'desktop_ativo' => $this->input->post('desktop_ativo'),
+            'intervalo_seg' => $this->input->post('intervalo_seg'),
+        ]);
+
+        $resumo = $this->notificacoes_lib->obterResumoUsuario();
+        $resumo['MAPOS_TOKEN'] = $this->security->get_csrf_hash();
+
+        return $this->output
+            ->set_content_type('application/json', 'utf-8')
+            ->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0')
+            ->set_output(json_encode($resumo, JSON_UNESCAPED_UNICODE));
+    }
+
+    public function acaoNotificacao()
+    {
+        if (! $this->session->userdata('logado')) {
+            return $this->output
+                ->set_status_header(401)
+                ->set_content_type('application/json', 'utf-8')
+                ->set_output(json_encode(['ok' => false], JSON_UNESCAPED_UNICODE));
+        }
+
+        $this->load->library('notificacoes_lib');
+        $usuarioId = (int) $this->session->userdata('id_admin');
+        $itemChave = (string) $this->input->post('item_chave');
+        $acao = (string) $this->input->post('acao');
+        $res = $this->notificacoes_lib->registrarAcaoItem($usuarioId, $itemChave, $acao);
+        $res['MAPOS_TOKEN'] = $this->security->get_csrf_hash();
+
+        return $this->output
+            ->set_content_type('application/json', 'utf-8')
+            ->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0')
+            ->set_output(json_encode($res, JSON_UNESCAPED_UNICODE));
+    }
+
+    public function restaurarNotificacoes()
+    {
+        if (! $this->session->userdata('logado')) {
+            return $this->output
+                ->set_status_header(401)
+                ->set_content_type('application/json', 'utf-8')
+                ->set_output(json_encode(['ok' => false], JSON_UNESCAPED_UNICODE));
+        }
+
+        $this->load->library('notificacoes_lib');
+        $usuarioId = (int) $this->session->userdata('id_admin');
+        $restauradas = $this->notificacoes_lib->restaurarOcultasUsuario($usuarioId);
+        $resumo = $this->notificacoes_lib->obterResumoUsuario();
+        $resumo['restauradas'] = $restauradas;
+        $resumo['MAPOS_TOKEN'] = $this->security->get_csrf_hash();
+
+        return $this->output
+            ->set_content_type('application/json', 'utf-8')
+            ->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0')
+            ->set_output(json_encode($resumo, JSON_UNESCAPED_UNICODE));
+    }
+
+    public function registrarCobrancaNotif()
+    {
+        if (! $this->session->userdata('logado')) {
+            return $this->output
+                ->set_status_header(401)
+                ->set_content_type('application/json', 'utf-8')
+                ->set_output(json_encode(['ok' => false], JSON_UNESCAPED_UNICODE));
+        }
+
+        $this->load->library('notificacoes_lib');
+        $lancamentoId = (int) $this->input->post('lancamento_id');
+        $usuarioId = (int) $this->session->userdata('id_admin');
+        $ok = $this->notificacoes_lib->registrarCobrancaFinanceiro($lancamentoId, $usuarioId);
+
+        return $this->output
+            ->set_content_type('application/json', 'utf-8')
+            ->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0')
+            ->set_output(json_encode([
+                'ok' => $ok,
+                'MAPOS_TOKEN' => $this->security->get_csrf_hash(),
+            ], JSON_UNESCAPED_UNICODE));
+    }
 }
