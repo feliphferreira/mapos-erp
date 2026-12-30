@@ -90,13 +90,16 @@
                 <div class="mapos-notif-prefs-section">
                     <div class="mapos-notif-prefs-label">Alertas em tempo real</div>
 
-                    <label class="mapos-notif-pref-row">
-                        <span class="mapos-notif-pref-text">
+                    <div class="mapos-notif-pref-row mapos-notif-pref-row--sound">
+                        <label for="maposNotifPrefSound" class="mapos-notif-pref-text">
                             <i class="bx bx-volume-full"></i>
-                            <span>Som discreto</span>
-                        </span>
-                        <input type="checkbox" id="maposNotifPrefSound" class="mapos-notif-switch" />
-                    </label>
+                            <span>Som de alertas</span>
+                        </label>
+                        <div class="mapos-notif-pref-sound-controls">
+                            <button type="button" id="maposNotifTestSoundBtn" class="mapos-notif-test-sound-btn" title="Ouvir alerta de tempo vencido">Testar</button>
+                            <input type="checkbox" id="maposNotifPrefSound" class="mapos-notif-switch" />
+                        </div>
+                    </div>
 
                     <label class="mapos-notif-pref-row">
                         <span class="mapos-notif-pref-text">

@@ -476,6 +476,43 @@ body.dark .mapos-notif-fab:hover {
     animation: maposNotifFadeSlide 0.2s ease;
 }
 
+.mapos-notif-item-content.is-timeout-alert {
+    border-left: 3px solid #dc2626;
+    padding-left: 10px;
+}
+
+.mapos-notif-pref-row--sound {
+    cursor: default;
+}
+
+.mapos-notif-pref-sound-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+.mapos-notif-test-sound-btn {
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--nh-border);
+    background: var(--nh-surface);
+    color: var(--nh-text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 20px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.mapos-notif-test-sound-btn:hover {
+    border-color: var(--nh-accent);
+    color: var(--nh-text);
+    background: var(--nh-chip-bg);
+}
+
 @keyframes maposNotifFadeSlide {
     from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: translateY(0); }

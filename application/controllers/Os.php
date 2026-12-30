@@ -2261,6 +2261,12 @@ class Os extends MY_Controller
 
         $this->os_model->registrarHistoricoStatus($os_id, $os->status, 'Faturado');
 
+        $this->load->model('agenda_model');
+        $agRes = $this->agenda_model->concluirAgendamentosPorOs((int) $os_id);
+        if (! empty($agRes['os_atualizada']) || ! empty($agRes['eventos_concluidos'])) {
+            log_info('Concluiu agendamento(s) da Agenda automaticamente ao faturar OS #' . $os_id . ' (eventos: ' . (int) $agRes['eventos_concluidos'] . ').');
+        }
+
         log_info('Faturou uma OS. ID: ' . $os_id);
 
         $this->db->trans_complete();

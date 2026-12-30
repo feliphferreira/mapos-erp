@@ -57,7 +57,7 @@ class Notificacoes_lib
                 CREATE TABLE IF NOT EXISTS `notificacoes_preferencias` (
                     `usuario_id` INT NOT NULL,
                     `modulos_ocultos` TEXT NULL,
-                    `som_ativo` TINYINT(1) NOT NULL DEFAULT 0,
+                    `som_ativo` TINYINT(1) NOT NULL DEFAULT 1,
                     `desktop_ativo` TINYINT(1) NOT NULL DEFAULT 0,
                     `intervalo_seg` SMALLINT UNSIGNED NOT NULL DEFAULT 180,
                     `updated_at` DATETIME NOT NULL,
@@ -103,7 +103,7 @@ class Notificacoes_lib
     {
         $padrao = [
             'modulos_ocultos' => [],
-            'som_ativo' => false,
+            'som_ativo' => true,
             'desktop_ativo' => false,
             'intervalo_seg' => 180,
         ];
@@ -480,6 +480,7 @@ class Notificacoes_lib
         }
 
         $hoje = date('Y-m-d');
+        $agoraTs = time();
         $inicio = date('Y-m-d', strtotime('-7 days'));
         $brutos = $this->CI->Agenda_model->listarItensPeriodo($inicio, $hoje);
         if (empty($brutos) || ! is_array($brutos)) {
@@ -496,13 +497,11 @@ class Notificacoes_lib
                 continue;
             }
             $tipoItem = (string) ($props['tipo_item'] ?? '');
-            if ($temPermOs && $tipoItem === 'os') {
-                continue;
-            }
             $dataIni = substr((string) ($props['data_inicio'] ?? ($ev['start'] ?? '')), 0, 10);
             if ($dataIni === '' || $dataIni > $hoje) {
                 continue;
             }
+            $dataFim = substr((string) ($props['data_fim'] ?? $dataIni), 0, 10) ?: $dataIni;
 
             $fluxoOrigem = (string) ($props['fluxo_origem'] ?? '');
             $fluxoNome = $this->limparTexto($props['fluxo_nome'] ?? '', 40);
@@ -515,6 +514,17 @@ class Notificacoes_lib
                 continue;
             }
 
+            $horaIni = trim((string) ($props['hora_inicio'] ?? ''));
+            $horaFim = trim((string) ($props['hora_fim'] ?? ''));
+            $diaInteiro = ! empty($props['dia_inteiro']) || ! empty($props['sem_horario']);
+            $temHorario = ! $diaInteiro && $horaIni !== '' && $horaIni !== '00:00';
+
+            // O.S. sem horário já aparece no módulo Ordens de Serviço (evita redundância);
+            // O.S. agendada com horário entra na Agenda para alertas de início e tempo vencido.
+            if ($temPermOs && $tipoItem === 'os' && ! $temHorario) {
+                continue;
+            }
+
             $isAgendaGeral = ($fluxoOrigem === 'sistema_os' || mb_stripos($fluxoNome, 'geral') !== false);
 
             // Fluxos auxiliares fora da Agenda Geral não ficam marcados como atrasados
@@ -522,30 +532,76 @@ class Notificacoes_lib
                 continue;
             }
 
-            $titulo = $this->limparTexto($props['titulo'] ?? ($ev['title'] ?? 'Compromisso'), 80);
-            $local = $this->limparTexto($props['local_ou_veiculo'] ?? ($props['os_cliente'] ?? ''), 52);
-            $horaIni = trim((string) ($props['hora_inicio'] ?? ''));
-            $diaInteiro = ! empty($props['dia_inteiro']) || ! empty($props['sem_horario']);
             $osId = ! empty($props['os_id']) ? (int) $props['os_id'] : 0;
             $eventoId = ! empty($props['evento_id']) ? (int) $props['evento_id'] : 0;
+            $isOsAgendada = ($tipoItem === 'os' || $osId > 0);
 
-            $urgente = $isAgendaGeral && ($dataIni < $hoje);
-            if ($urgente) {
+            if ($tipoItem === 'os') {
+                $cliNome = $this->limparTexto($props['cliente_nome'] ?? '', 48);
+                $titulo = $osId > 0
+                    ? ('OS #' . $osId . ($cliNome !== '' ? ' — ' . $cliNome : ''))
+                    : $this->limparTexto($props['titulo'] ?? ($ev['title'] ?? 'Ordem de Serviço'), 80);
+                $local = $this->limparTexto($props['tecnico_nome'] ?? '', 44);
+                $statusOs = $this->limparTexto($props['status_os'] ?? '', 28);
+                $subtituloParts = array_filter([$statusOs, $local], static function ($v) {
+                    return $v !== '';
+                });
+                $detalhe = $this->limparTexto($props['descricao_produto'] ?? ($props['agendamento_obs'] ?? ''), 95);
+            } else {
+                $titulo = $this->limparTexto($props['titulo'] ?? ($ev['title'] ?? 'Compromisso'), 80);
+                $local = $this->limparTexto($props['local_ou_veiculo'] ?? ($props['os_cliente'] ?? ''), 52);
+                $subtituloParts = array_filter([$fluxoNome, $local], static function ($v) {
+                    return $v !== '';
+                });
+                $detalhe = $this->limparTexto($props['descricao'] ?? '', 95);
+            }
+
+            $horaIniHm = $temHorario ? substr($horaIni, 0, 5) : '';
+            $horaFimHm = ($temHorario && $horaFim !== '') ? substr($horaFim, 0, 5) : '';
+            $inicioTs = ($temHorario && $horaIniHm !== '') ? strtotime($dataIni . ' ' . $horaIniHm . ':00') : false;
+            $fimTs = false;
+            if ($temHorario && $inicioTs) {
+                $fimTs = $horaFimHm !== '' ? strtotime($dataFim . ' ' . $horaFimHm . ':00') : ($inicioTs + 3600);
+                if (! $fimTs || $fimTs <= $inicioTs) {
+                    $fimTs = $inicioTs + 1800;
+                }
+            }
+
+            $alertaFase = 'normal';
+            $urgente = false;
+            $sortPrefix = '03_';
+
+            if ($isAgendaGeral && $dataIni < $hoje) {
                 $dias = (int) round((strtotime($hoje) - strtotime($dataIni)) / 86400);
                 $badge = $dias === 1 ? 'Atrasado 1 dia' : "Atrasado {$dias} dias";
                 $tone = 'danger';
-            } elseif ($diaInteiro || $horaIni === '' || $horaIni === '00:00') {
+                $urgente = true;
+                $alertaFase = $isOsAgendada ? 'tempo_vencido' : 'normal';
+                $sortPrefix = $isOsAgendada ? '00_' : '02_';
+            } elseif ($temHorario && $fimTs && $agoraTs >= $fimTs) {
+                $badge = $horaFimHm !== '' ? ('Tempo vencido · ' . $horaFimHm) : 'Tempo vencido';
+                $tone = 'danger';
+                $urgente = true;
+                $alertaFase = 'tempo_vencido';
+                $sortPrefix = '00_';
+            } elseif ($temHorario && $inicioTs && $agoraTs >= ($inicioTs - 900) && $agoraTs < $inicioTs) {
+                $minFaltam = max(1, (int) ceil(($inicioTs - $agoraTs) / 60));
+                $badge = "Inicia em {$minFaltam} min";
+                $tone = 'warning';
+                $alertaFase = 'inicio_proximo';
+                $sortPrefix = '01_';
+            } elseif ($temHorario && $inicioTs && $fimTs && $agoraTs >= $inicioTs && $agoraTs < $fimTs) {
+                $badge = $horaFimHm !== '' ? ("Em andamento · {$horaIniHm}–{$horaFimHm}") : ("Iniciou · {$horaIniHm}");
+                $tone = 'info';
+                $alertaFase = ($agoraTs <= ($inicioTs + 900)) ? 'em_inicio' : 'normal';
+                $sortPrefix = '01_';
+            } elseif (! $temHorario) {
                 $badge = 'Hoje';
                 $tone = 'info';
             } else {
-                $badge = 'Hoje ' . substr($horaIni, 0, 5);
+                $badge = 'Hoje ' . $horaIniHm;
                 $tone = 'info';
             }
-
-            $subtituloParts = array_filter([$fluxoNome, $local], static function ($v) {
-                return $v !== '';
-            });
-            $detalhe = $this->limparTexto($props['descricao'] ?? '', 95);
 
             $acoes = [];
             if ($osId > 0 && $temPermOs) {
@@ -571,16 +627,30 @@ class Notificacoes_lib
                 'badge' => $badge,
                 'badge_tone' => $tone,
                 'urgente' => $urgente,
-                'sort_key' => ($urgente ? '0_' : '1_') . $dataIni . '_' . ($horaIni ?: '23:59'),
+                'is_os_agendada' => $isOsAgendada,
+                'alerta_fase' => $alertaFase,
+                'inicio_iso' => ($temHorario && $inicioTs) ? date('Y-m-d\TH:i:s', $inicioTs) : null,
+                'fim_iso' => ($temHorario && $fimTs) ? date('Y-m-d\TH:i:s', $fimTs) : null,
+                'hora_inicio_hm' => $horaIniHm,
+                'hora_fim_hm' => $horaFimHm,
+                'sort_key' => $sortPrefix . $dataIni . '_' . ($horaIniHm ?: '23:59'),
                 'acoes' => $acoes,
             ];
 
-            if ($podeEditarAgenda && $permiteConcluir && $eventoId > 0) {
-                $itemAgenda['agenda_concluir'] = [
-                    'tipo_item' => 'fluxo_evento',
-                    'id' => $eventoId,
-                    'data_original' => (string) ($props['data_original'] ?? $dataIni),
-                ];
+            if ($podeEditarAgenda && $permiteConcluir) {
+                if ($tipoItem === 'os' && $osId > 0) {
+                    $itemAgenda['agenda_concluir'] = [
+                        'tipo_item' => 'os',
+                        'id' => $osId,
+                        'data_original' => $dataIni,
+                    ];
+                } elseif ($eventoId > 0) {
+                    $itemAgenda['agenda_concluir'] = [
+                        'tipo_item' => 'fluxo_evento',
+                        'id' => $eventoId,
+                        'data_original' => (string) ($props['data_original'] ?? $dataIni),
+                    ];
+                }
             }
 
             $filtrados[] = $itemAgenda;

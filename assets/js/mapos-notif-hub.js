@@ -37,6 +37,7 @@
     var prefsBtn = document.getElementById('maposNotifPrefsBtn');
     var prefsModulesWrap = document.getElementById('maposNotifPrefsModules');
     var prefSound = document.getElementById('maposNotifPrefSound');
+    var testSoundBtn = document.getElementById('maposNotifTestSoundBtn');
     var prefDesktop = document.getElementById('maposNotifPrefDesktop');
     var prefInterval = document.getElementById('maposNotifPrefInterval');
     var desktopHint = document.getElementById('maposNotifDesktopHint');
@@ -67,7 +68,7 @@
         catalogo: [],
         preferencias: {
             modulos_ocultos: [],
-            som_ativo: false,
+            som_ativo: true,
             desktop_ativo: false,
             intervalo_seg: 180
         },
@@ -82,7 +83,8 @@
         initialized: false,
         loading: false,
         lastFetchAt: 0,
-        pollTimer: null
+        pollTimer: null,
+        agendaTimer: null
     };
 
     function createEl(tag, className, text) {
@@ -138,32 +140,231 @@
             .catch(function () { if (typeof onFail === 'function') onFail(); });
     }
 
-    function playSoftChime() {
+    var sharedAudioCtx = null;
+
+    function getAudioCtx() {
         try {
             var AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) {
+                return null;
+            }
+            if (!sharedAudioCtx) {
+                sharedAudioCtx = new AudioCtx();
+            }
+            if (sharedAudioCtx.state === 'suspended' && typeof sharedAudioCtx.resume === 'function') {
+                sharedAudioCtx.resume().catch(function () {});
+            }
+            return sharedAudioCtx;
+        } catch (err) {
+            return null;
+        }
+    }
+
+    function playToneSequence(steps) {
+        try {
+            var ctx = getAudioCtx();
+            if (!ctx) {
                 return;
             }
-            var ctx = new AudioCtx();
             var now = ctx.currentTime;
-            var notes = [587.33, 880];
-            notes.forEach(function (freq, i) {
+            steps.forEach(function (st) {
                 var osc = ctx.createOscillator();
                 var gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.value = freq;
-                gain.gain.setValueAtTime(0.0001, now + i * 0.1);
-                gain.gain.exponentialRampToValueAtTime(0.055, now + i * 0.1 + 0.02);
-                gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.1 + 0.22);
+                var t0 = now + (st.at || 0);
+                var dur = st.dur || 0.2;
+                osc.type = st.type || 'sine';
+                osc.frequency.setValueAtTime(st.freq, t0);
+                gain.gain.setValueAtTime(0.0001, t0);
+                gain.gain.exponentialRampToValueAtTime(st.vol || 0.06, t0 + 0.018);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
                 osc.connect(gain);
                 gain.connect(ctx.destination);
-                osc.start(now + i * 0.1);
-                osc.stop(now + i * 0.1 + 0.24);
+                osc.start(t0);
+                osc.stop(t0 + dur + 0.02);
             });
         } catch (err) {
             // Navegador pode bloquear áudio sem interação prévia
         }
     }
+
+    function playSoftChime() {
+        playToneSequence([
+            { freq: 587.33, at: 0.0, dur: 0.20, vol: 0.055, type: 'sine' },
+            { freq: 880.00, at: 0.10, dur: 0.22, vol: 0.055, type: 'sine' }
+        ]);
+    }
+
+    // Toque ascendente limpo: início de O.S. agendada
+    function playStartAlert() {
+        playToneSequence([
+            { freq: 523.25, at: 0.00, dur: 0.16, vol: 0.06, type: 'sine' },
+            { freq: 659.25, at: 0.11, dur: 0.18, vol: 0.065, type: 'sine' },
+            { freq: 783.99, at: 0.23, dur: 0.26, vol: 0.07, type: 'triangle' }
+        ]);
+    }
+
+    // Sinal rítmico descendente (tempo esgotado): deixa óbvio que o prazo venceu sem concluir
+    function playTimeoutAlarm() {
+        playToneSequence([
+            { freq: 880.00, at: 0.00, dur: 0.15, vol: 0.085, type: 'triangle' },
+            { freq: 659.25, at: 0.14, dur: 0.17, vol: 0.085, type: 'triangle' },
+            { freq: 880.00, at: 0.42, dur: 0.15, vol: 0.09, type: 'triangle' },
+            { freq: 659.25, at: 0.56, dur: 0.16, vol: 0.09, type: 'triangle' },
+            { freq: 440.00, at: 0.72, dur: 0.34, vol: 0.095, type: 'triangle' }
+        ]);
+    }
+
+    function firedKeyMap() {
+        try {
+            var raw = window.sessionStorage.getItem('mapos_notif_fired_v1');
+            return raw ? JSON.parse(raw) : {};
+        } catch (err) {
+            return {};
+        }
+    }
+
+    function markFiredOnce(key) {
+        var map = firedKeyMap();
+        if (map[key]) {
+            return false;
+        }
+        map[key] = 1;
+        try {
+            var keys = Object.keys(map);
+            if (keys.length > 120) {
+                var trimmed = {};
+                keys.slice(-80).forEach(function (k) { trimmed[k] = 1; });
+                map = trimmed;
+            }
+            window.sessionStorage.setItem('mapos_notif_fired_v1', JSON.stringify(map));
+        } catch (err) {}
+        return true;
+    }
+
+    function todayKey() {
+        var d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function evaluateAgendaItemPhase(item, nowMs) {
+        if (!item) {
+            return 'normal';
+        }
+        if (item.alerta_fase === 'tempo_vencido') {
+            return 'tempo_vencido';
+        }
+        var iniMs = item.inicio_iso ? Date.parse(item.inicio_iso) : NaN;
+        var fimMs = item.fim_iso ? Date.parse(item.fim_iso) : NaN;
+        if (!isNaN(fimMs) && nowMs >= fimMs) {
+            return 'tempo_vencido';
+        }
+        if (!isNaN(iniMs) && nowMs >= (iniMs - 15 * 60 * 1000) && nowMs < iniMs) {
+            return 'inicio_proximo';
+        }
+        if (!isNaN(iniMs) && nowMs >= iniMs && (isNaN(fimMs) || nowMs < fimMs) && nowMs <= (iniMs + 15 * 60 * 1000)) {
+            return 'em_inicio';
+        }
+        return item.alerta_fase || 'normal';
+    }
+
+    function checkAgendaTimers(isSilentBoot) {
+        var agendaMod = null;
+        for (var i = 0; i < state.modulos.length; i++) {
+            if (state.modulos[i].id === 'agenda') {
+                agendaMod = state.modulos[i];
+                break;
+            }
+        }
+        if (!agendaMod || !Array.isArray(agendaMod.itens) || !agendaMod.itens.length) {
+            return;
+        }
+
+        var nowMs = Date.now();
+        var day = todayKey();
+        var mudou = false;
+        var alarmItem = null;
+        var startItem = null;
+
+        agendaMod.itens.forEach(function (item) {
+            var fase = evaluateAgendaItemPhase(item, nowMs);
+            if (fase === 'tempo_vencido') {
+                if (item.alerta_fase !== 'tempo_vencido' || !item.urgente) {
+                    item.alerta_fase = 'tempo_vencido';
+                    item.urgente = true;
+                    item.badge_tone = 'danger';
+                    item.badge = item.hora_fim_hm ? ('Tempo vencido · ' + item.hora_fim_hm) : 'Tempo vencido';
+                    mudou = true;
+                }
+                if (markFiredOnce('expired:' + item.id + ':' + day) && !alarmItem) {
+                    alarmItem = item;
+                }
+            } else if (fase === 'inicio_proximo' || fase === 'em_inicio') {
+                if (item.alerta_fase !== fase) {
+                    item.alerta_fase = fase;
+                    mudou = true;
+                }
+                var iniMs = item.inicio_iso ? Date.parse(item.inicio_iso) : NaN;
+                if (fase === 'inicio_proximo' && !isNaN(iniMs)) {
+                    var mins = Math.max(1, Math.ceil((iniMs - nowMs) / 60000));
+                    item.badge = 'Inicia em ' + mins + ' min';
+                    item.badge_tone = 'warning';
+                    mudou = true;
+                } else if (fase === 'em_inicio') {
+                    item.badge = item.hora_fim_hm ? ('Em andamento · ' + item.hora_inicio_hm + '–' + item.hora_fim_hm) : ('Iniciou · ' + item.hora_inicio_hm);
+                    item.badge_tone = 'info';
+                    mudou = true;
+                }
+                if ((item.is_os_agendada || !isSilentBoot) && markFiredOnce('start:' + item.id + ':' + day) && !startItem) {
+                    startItem = item;
+                }
+            }
+        });
+
+        if (mudou) {
+            var urgTotal = 0;
+            state.modulos.forEach(function (m) {
+                var u = 0;
+                (m.itens || []).forEach(function (it) { if (it.urgente) u++; });
+                m.urgentes = u;
+                urgTotal += u;
+            });
+            state.urgentes = urgTotal;
+            renderBubbles();
+            if (state.activeModuleId === 'agenda' && !state.showingPrefs) {
+                renderCard(false);
+            }
+            updateHubClasses();
+        }
+
+        if (alarmItem) {
+            if (state.preferencias.som_ativo) {
+                playTimeoutAlarm();
+            }
+            if (state.preferencias.desktop_ativo) {
+                notifyDesktop('agenda', 'Tempo vencido na Agenda', alarmItem.titulo + ' — prazo encerrado sem concluir.');
+            }
+            if (window.showMaposToast) {
+                window.showMaposToast('Tempo vencido: ' + alarmItem.titulo, 'error', 5500);
+            }
+        } else if (startItem) {
+            if (state.preferencias.som_ativo) {
+                playStartAlert();
+            }
+            if (state.preferencias.desktop_ativo) {
+                notifyDesktop('agenda', 'Início de O.S. agendada', startItem.titulo);
+            }
+            if (window.showMaposToast) {
+                window.showMaposToast('Início agendado: ' + startItem.titulo, 'warning', 4500);
+            }
+        }
+    }
+
+    ['pointerdown', 'keydown'].forEach(function (evtName) {
+        document.addEventListener(evtName, function unlockOnce() {
+            getAudioCtx();
+            document.removeEventListener(evtName, unlockOnce);
+        }, { once: true, passive: true });
+    });
 
     function notifyDesktop(modId, modTitulo, itemTitulo) {
         if (!('Notification' in window) || Notification.permission !== 'granted') {
@@ -365,6 +566,9 @@
             cardItemContent.style.animation = '';
         }
 
+        if (cardItemContent) {
+            cardItemContent.classList.toggle('is-timeout-alert', item.alerta_fase === 'tempo_vencido');
+        }
         if (cardBadge) {
             var tone = item.badge_tone || 'neutral';
             cardBadge.className = 'mapos-notif-badge mapos-notif-badge--' + tone;
@@ -854,6 +1058,7 @@
         }
         updateHubClasses();
         hub.hidden = false;
+        checkAgendaTimers(!isPolling);
         schedulePolling();
     }
 
@@ -931,6 +1136,13 @@
             restoreHidden();
         });
     }
+    if (testSoundBtn) {
+        testSoundBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            playTimeoutAlarm();
+            showToast('Alerta de tempo vencido testado.', 'info');
+        });
+    }
     if (prefDesktop) {
         prefDesktop.addEventListener('change', function () {
             if (prefDesktop.checked && 'Notification' in window && Notification.permission === 'default') {
@@ -992,8 +1204,11 @@
     }
 
     document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && Date.now() - state.lastFetchAt >= 60000) {
-            fetchNotifications(false, true);
+        if (!document.hidden) {
+            checkAgendaTimers(false);
+            if (Date.now() - state.lastFetchAt >= 60000) {
+                fetchNotifications(false, true);
+            }
         }
     });
 
@@ -1035,6 +1250,14 @@
         openModule: openModule,
         openPrefs: openPrefs
     };
+
+    if (!state.agendaTimer) {
+        state.agendaTimer = setInterval(function () {
+            if (!document.hidden) {
+                checkAgendaTimers(false);
+            }
+        }, 30000);
+    }
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {

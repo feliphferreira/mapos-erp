@@ -1840,6 +1840,104 @@ class Agenda_model extends CI_Model
         ];
     }
 
+    /**
+     * Conclui automaticamente todos os agendamentos vinculados a uma O.S. (tabela `os` e `agenda_eventos`).
+     * Deve ser chamado ao faturar a O.S., preservando consistência Multi-Lojas via $this->db.
+     */
+    public function concluirAgendamentosPorOs(int $osId, ?string $agoraSql = null): array
+    {
+        if ($osId <= 0) {
+            return ['os_atualizada' => false, 'eventos_concluidos' => 0];
+        }
+
+        $this->ensureSchema();
+        $agoraSql = $agoraSql ?: date('Y-m-d H:i:s');
+        $hoje = substr($agoraSql, 0, 10);
+        $osAtualizada = false;
+        $eventosConcluidos = 0;
+        $chavesLimpar = ['agenda:os_' . $osId];
+
+        // 1. Marca o agendamento direto da tabela `os` como concluído
+        if ($this->db->table_exists('os') && $this->db->field_exists('agendamento_concluido', 'os')) {
+            $osRow = $this->db->select('idOs, agendamento_inicio, agendamento_fim, agendamento_concluido')
+                ->where('idOs', $osId)
+                ->limit(1)
+                ->get('os')
+                ->row();
+            if ($osRow && empty($osRow->agendamento_concluido)) {
+                $upd = ['agendamento_concluido' => 1];
+                if ($this->db->field_exists('agendamento_concluido_em', 'os')) {
+                    $upd['agendamento_concluido_em'] = $agoraSql;
+                }
+                $this->db->where('idOs', $osId)->update('os', $upd);
+                $osAtualizada = (! empty($osRow->agendamento_inicio) || ! empty($osRow->agendamento_fim));
+            }
+        }
+
+        // 2. Marca todos os eventos pendentes da agenda vinculados a esta O.S.
+        if ($this->db->table_exists('agenda_eventos') && $this->db->field_exists('os_id', 'agenda_eventos')) {
+            $evs = $this->db->where('os_id', $osId)
+                ->where('ativo', 1)
+                ->where('concluido', 0)
+                ->get('agenda_eventos')
+                ->result();
+
+            $hasExcecoes = $this->db->table_exists('agenda_eventos_excecoes');
+            foreach ($evs as $ev) {
+                $evId = (int) $ev->id;
+                $this->db->where('id', $evId)->update('agenda_eventos', [
+                    'concluido' => 1,
+                    'concluido_em' => $agoraSql,
+                ]);
+                if ($hasExcecoes && (string) ($ev->recorrencia_tipo ?? 'nenhuma') !== 'nenhuma') {
+                    $ex = $this->db->where('evento_id', $evId)
+                        ->where('data_original', $hoje)
+                        ->limit(1)
+                        ->get('agenda_eventos_excecoes')
+                        ->row();
+                    $exPayload = [
+                        'evento_id' => $evId,
+                        'data_original' => $hoje,
+                        'cancelado' => 0,
+                        'concluido' => 1,
+                        'concluido_em' => $agoraSql,
+                        'nova_data_inicio' => ($ex && ! empty($ex->nova_data_inicio)) ? $ex->nova_data_inicio : $hoje,
+                        'nova_hora_inicio' => ($ex && ! empty($ex->nova_hora_inicio)) ? $ex->nova_hora_inicio : $ev->hora_inicio,
+                        'nova_data_fim' => ($ex && ! empty($ex->nova_data_fim)) ? $ex->nova_data_fim : $hoje,
+                        'nova_hora_fim' => ($ex && ! empty($ex->nova_hora_fim)) ? $ex->nova_hora_fim : $ev->hora_fim,
+                    ];
+                    if ($ex) {
+                        $this->db->where('id', (int) $ex->id)->update('agenda_eventos_excecoes', $exPayload);
+                    } else {
+                        $this->db->insert('agenda_eventos_excecoes', $exPayload);
+                    }
+                }
+                $chavesLimpar[] = 'agenda:ev_' . $evId;
+                $chavesLimpar[] = 'agenda:evt_' . $evId;
+                $eventosConcluidos++;
+            }
+        }
+
+        // 3. Limpa eventuais snoozes/adiamentos antigos da Central de Notificações
+        if ($this->db->table_exists('notificacoes_estado') && ! empty($chavesLimpar)) {
+            $this->db->group_start();
+            foreach ($chavesLimpar as $idx => $chave) {
+                if ($idx === 0) {
+                    $this->db->like('item_chave', $chave, 'after');
+                } else {
+                    $this->db->or_like('item_chave', $chave, 'after');
+                }
+            }
+            $this->db->group_end();
+            $this->db->delete('notificacoes_estado');
+        }
+
+        return [
+            'os_atualizada' => $osAtualizada,
+            'eventos_concluidos' => $eventosConcluidos,
+        ];
+    }
+
     public function gerarGoogleTemplateUrl(array $item)
     {
         $titulo = trim((string) ($item['titulo'] ?? 'Agendamento Map-OS'));
