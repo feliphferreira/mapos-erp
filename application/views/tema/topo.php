@@ -38,7 +38,6 @@ $appTitle = ! empty($configuration['app_name']) ? (string) $configuration['app_n
   <link rel="stylesheet" href="<?= base_url(); ?>assets/css/matrix-style.css?v=<?= @filemtime(FCPATH . 'assets/css/matrix-style.css') ?: '1'; ?>" />
   <link rel="stylesheet" href="<?= base_url(); ?>assets/css/matrix-media.css" />
   <link href="<?= base_url(); ?>assets/font-awesome/css/font-awesome.css" rel="stylesheet" />
-  <link rel="stylesheet" href="<?= base_url(); ?>assets/css/fullcalendar.css" />
   <?php if ($configuration['app_theme'] == 'white') { ?>
     <link rel="stylesheet" href="<?= base_url(); ?>assets/css/tema-white.css" />
   <?php } ?>
@@ -68,7 +67,6 @@ $appTitle = ! empty($configuration['app_name']) ? (string) $configuration['app_n
   <script type="text/javascript" src="<?= base_url(); ?>assets/js/shortcut.js"></script>
   <script type="text/javascript" src="<?= base_url(); ?>assets/js/funcoesGlobal.js?v=<?= @filemtime(FCPATH . 'assets/js/funcoesGlobal.js') ?: '1'; ?>"></script>
   <script type="text/javascript" src="<?= base_url(); ?>assets/js/mapos-charts.js?v=<?= @filemtime(FCPATH . 'assets/js/mapos-charts.js') ?: '1'; ?>"></script>
-  <script type="text/javascript" src="<?= base_url(); ?>assets/js/datatables.min.js"></script>
   <script type="text/javascript" src="<?= base_url(); ?>assets/js/sweetalert.min.js"></script>
   <script type="text/javascript" src="<?= base_url(); ?>assets/js/csrf.js?v=<?= @filemtime(FCPATH . 'assets/js/csrf.js') ?: '1'; ?>"></script>
   <script type="text/javascript" src="<?= base_url(); ?>assets/js/money-input.js?v=<?= @filemtime(FCPATH . 'assets/js/money-input.js') ?: '1'; ?>"></script>

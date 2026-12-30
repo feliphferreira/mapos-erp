@@ -7,7 +7,7 @@
       <div class="form-group clearfix">
         <label for="host" class=" col-md-3">Host</label>
         <div class="col-md-9">
-          <input type="text" value="" id="host" name="host" class="form-control" placeholder="Host de Banco de Dados (geralmente localhost)" />
+          <input type="text" value="localhost" id="host" name="host" class="form-control" placeholder="Host de Banco de Dados (geralmente localhost)" />
         </div>
       </div>
       <div class="form-group clearfix">
@@ -64,7 +64,13 @@
         <div class="form-group clearfix">
           <label for="base_url" class=" col-md-3">URL</label>
           <div class="col-md-9">
-            <input type="text" value="" id="base_url" name="base_url" class="form-control" placeholder="URL do sistema" />
+            <?php
+            $instScheme = (! empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
+            $instHost = (string) ($_SERVER['HTTP_HOST'] ?? 'localhost');
+            $instPath = preg_replace('#/install(?:/.*)?$#i', '', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+            $instAutoUrl = $instScheme . '://' . $instHost . rtrim($instPath, '/') . '/';
+            ?>
+            <input type="text" value="<?= htmlspecialchars($instAutoUrl, ENT_QUOTES, 'UTF-8') ?>" id="base_url" name="base_url" class="form-control" placeholder="URL do sistema" />
           </div>
         </div>
       </div>

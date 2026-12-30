@@ -126,8 +126,9 @@ if (! empty($_POST)) {
 
 
     // Montar .env
+    $base_url = rtrim(trim($base_url), '/') . '/';
     $env_file = file_get_contents($env_example_path);
-    $encryption_key = substr(md5(rand()), 0, 15);
+    $encryption_key = bin2hex(random_bytes(16));
     $jwt_key        = function_exists('openssl_random_pseudo_bytes')
         ? base64_encode(openssl_random_pseudo_bytes(32))
         : base64_encode(bin2hex(random_bytes(16)));

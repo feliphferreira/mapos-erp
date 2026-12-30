@@ -26,6 +26,19 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
 
+      - name: Trim unused CJK and ancient mPDF fonts
+        run: |
+          TTFONTS="application/vendor/mpdf/mpdf/ttfonts"
+          if [ -d "$TTFONTS" ]; then
+            BEFORE=$(du -sm "$TTFONTS" | awk '{print $1}')
+            find "$TTFONTS" -type f \( -name '*.ttf' -o -name '*.otf' -o -name '*.ttc' \) \
+              ! -name 'DejaVu*.ttf' \
+              ! -name 'ocrb10.ttf' \
+              -delete
+            AFTER=$(du -sm "$TTFONTS" | awk '{print $1}')
+            echo "mPDF ttfonts trimmed: ${BEFORE}MB -> ${AFTER}MB"
+          fi
+
       - name: Detect release channel and flags
         id: meta
         run: |

@@ -160,7 +160,18 @@ INSERT INTO `configuracoes` (`idConfig`, `config`, `valor`) VALUES
 (12, 'os_status_list', '[\"Aberto\",\"Faturado\",\"Negocia\\u00e7\\u00e3o\",\"Em Andamento\",\"Or\\u00e7amento\",\"Finalizado\",\"Cancelado\",\"Aguardando Pe\\u00e7as\",\"Aprovado\"]'),
 (13, 'control_edit_vendas', '1'),
 (14, 'email_automatico', '1'),
-(15, 'control_2vias', '0');
+(15, 'control_2vias', '0'),
+(16, 'vendas_status_list', '[\"Aberto\",\"Faturado\",\"Negocia\\u00e7\\u00e3o\",\"Em Andamento\",\"Or\\u00e7amento\",\"Finalizado\",\"Cancelado\",\"Aguardando Pe\\u00e7as\",\"Aprovado\"]'),
+(17, 'labs_menu_submenus', '1'),
+(18, 'comissao_metas_ativo', '1'),
+(19, 'comissao_exibir_coluna_listagens', '1'),
+(20, 'comissao_abater_lucro', '1'),
+(21, 'comissao_ajuste_movimento', '1'),
+(22, 'github_user', 'feliphferreira'),
+(23, 'github_repo', 'mapos-erp'),
+(24, 'github_branch', 'main'),
+(25, 'github_channel', 'stable'),
+(26, 'github_auto_check', '1');
 
 -- --------------------------------------------------------
 

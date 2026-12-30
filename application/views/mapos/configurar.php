@@ -3900,6 +3900,9 @@
                                     <div class="ota-result-stats">
                                         <span class="ota-badge ota-badge-ok">Atualizados: <?= (int) ($ota_result['updated_count'] ?? 0) ?></span>
                                         <span class="ota-badge">Preservados: <?= (int) ($ota_result['preserved_count'] ?? 0) ?></span>
+                                        <?php if ((int) ($ota_result['removed_count'] ?? 0) > 0) : ?>
+                                            <span class="ota-badge ota-badge-warn">Removidos: <?= (int) $ota_result['removed_count'] ?></span>
+                                        <?php endif; ?>
                                         <span class="ota-badge">Ignorados: <?= (int) ($ota_result['ignored_count'] ?? 0) ?></span>
                                         <?php if ((int) ($ota_result['skipped_large_count'] ?? 0) > 0) : ?>
                                             <span class="ota-badge ota-badge-warn">Não suportados pelo limite do servidor: <?= (int) $ota_result['skipped_large_count'] ?></span>
@@ -3911,10 +3914,11 @@
                                     <?php
                                         $updSample = isset($ota_result['updated_sample']) && is_array($ota_result['updated_sample']) ? $ota_result['updated_sample'] : [];
                                         $presSample = isset($ota_result['preserved_sample']) && is_array($ota_result['preserved_sample']) ? $ota_result['preserved_sample'] : [];
+                                        $remSample = isset($ota_result['removed_sample']) && is_array($ota_result['removed_sample']) ? $ota_result['removed_sample'] : [];
                                         $skipSample = isset($ota_result['skipped_large_sample']) && is_array($ota_result['skipped_large_sample']) ? $ota_result['skipped_large_sample'] : [];
                                         $errSample = isset($ota_result['errors']) && is_array($ota_result['errors']) ? $ota_result['errors'] : [];
                                     ?>
-                                    <?php if (!empty($updSample) || !empty($presSample) || !empty($skipSample) || !empty($errSample)) : ?>
+                                    <?php if (!empty($updSample) || !empty($presSample) || !empty($remSample) || !empty($skipSample) || !empty($errSample)) : ?>
                                         <details>
                                             <summary>Ver detalhes dos arquivos processados</summary>
                                             <?php if (!empty($updSample)) : ?>
@@ -3929,6 +3933,14 @@
                                                 <div style="margin-top:8px; font-weight:600;">Preservados por segurança (amostra de até <?= count($presSample) ?>):</div>
                                                 <ul class="ota-sample-list">
                                                     <?php foreach ($presSample as $item) : ?>
+                                                        <li><?= htmlspecialchars((string) $item, ENT_QUOTES, 'UTF-8') ?></li>
+                                                    <?php endforeach; ?>
+                                                </ul>
+                                            <?php endif; ?>
+                                            <?php if (!empty($remSample)) : ?>
+                                                <div style="margin-top:8px; font-weight:600;">Removidos na limpeza (amostra de até <?= count($remSample) ?>):</div>
+                                                <ul class="ota-sample-list">
+                                                    <?php foreach ($remSample as $item) : ?>
                                                         <li><?= htmlspecialchars((string) $item, ENT_QUOTES, 'UTF-8') ?></li>
                                                     <?php endforeach; ?>
                                                 </ul>

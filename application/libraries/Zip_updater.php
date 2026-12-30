@@ -120,9 +120,11 @@ class Zip_updater
             'updated_count' => 0,
             'preserved_count' => 0,
             'ignored_count' => 0,
+            'removed_count' => 0,
             'error_count' => 0,
             'updated_sample' => [],
             'preserved_sample' => [],
+            'removed_sample' => [],
             'errors' => [],
             'options' => $opts,
         ];
@@ -162,6 +164,7 @@ class Zip_updater
 
         $numEntries = (int) $zip->numFiles;
         $prefixLen = strlen($prefix);
+        $cleanupManifest = null;
 
         for ($i = 0; $i < $numEntries; $i++) {
             $rawName = $zip->getNameIndex($i);
@@ -195,6 +198,19 @@ class Zip_updater
                 if (count($result['errors']) < 20) {
                     $result['errors'][] = 'Entrada bloqueada por segurança: ' . $relPath;
                 }
+                continue;
+            }
+
+            // Manifesto opcional de limpeza: lido em memória sem gravar em produção
+            if (strtolower($relPath) === '.ota-cleanup.json') {
+                $rawCleanup = $zip->getFromIndex($i);
+                if (is_string($rawCleanup) && $rawCleanup !== '' && strlen($rawCleanup) <= 1048576) {
+                    $decodedCleanup = json_decode($rawCleanup, true);
+                    if (is_array($decodedCleanup)) {
+                        $cleanupManifest = $decodedCleanup;
+                    }
+                }
+                $result['ignored_count']++;
                 continue;
             }
 
@@ -256,7 +272,11 @@ class Zip_updater
 
         $zip->close();
 
-        if ($result['total_in_zip'] === 0 && $result['error_count'] === 0) {
+        if (is_array($cleanupManifest) && $result['updated_count'] > 0) {
+            $this->applyCleanupManifest($baseReal, $baseRealPrefix, $cleanupManifest, $opts, $result);
+        }
+
+        if ($result['total_in_zip'] === 0 && $result['removed_count'] === 0 && $result['error_count'] === 0) {
             $result['message'] = 'A pasta htdocs/ dentro do arquivo ZIP não contém arquivos válidos para atualizar.';
             return $result;
         }
@@ -275,6 +295,9 @@ class Zip_updater
         $msg = 'Atualização concluída! '
             . $result['updated_count'] . ' arquivo(s) atualizado(s), '
             . $result['preserved_count'] . ' preservado(s)';
+        if ($result['removed_count'] > 0) {
+            $msg .= ', ' . $result['removed_count'] . ' removido(s)';
+        }
         if ($result['error_count'] > 0) {
             $msg .= ' (' . $result['error_count'] . ' erro(s))';
         }
@@ -602,5 +625,107 @@ class Zip_updater
 
         @unlink($tmpPath);
         return false;
+    }
+
+    /**
+     * Remove apenas arquivos obsoletos listados explicitamente em .ota-cleanup.json,
+     * bloqueando caminhos inseguros, links simbólicos e arquivos protegidos.
+     *
+     * @param string $baseReal
+     * @param string $baseRealPrefix
+     * @param array $manifest
+     * @param array $opts
+     * @param array &$result
+     * @return void
+     */
+    private function applyCleanupManifest($baseReal, $baseRealPrefix, array $manifest, array $opts, array &$result)
+    {
+        $protectedExact = [
+            'index.php',
+            '.htaccess',
+            'application/.htaccess',
+            'application/config/database.php',
+            'application/.multilojas.json',
+            'banco.sql',
+        ];
+
+        $deleteFiles = isset($manifest['delete_files']) && is_array($manifest['delete_files'])
+            ? $manifest['delete_files']
+            : [];
+
+        foreach ($deleteFiles as $rawRel) {
+            $rel = $this->normalizeEntryName((string) $rawRel);
+            $rel = ltrim($rel, '/');
+            if ($rel === '' || substr($rel, -1) === '/' || $this->isUnsafeRelativePath($rel)) {
+                continue;
+            }
+
+            $lower = strtolower($rel);
+            if (
+                in_array($lower, $protectedExact, true)
+                || (preg_match('#^application/\.env(\..*)?$#i', $lower) && $lower !== 'application/.env.example')
+                || strpos($lower, 'assets/uploads/') === 0
+                || strpos($lower, 'assets/anexos/') === 0
+                || strpos($lower, 'assets/arquivos/') === 0
+                || strpos($lower, 'assets/userimage/') === 0
+                || $this->shouldPreservePath($rel, $opts)
+            ) {
+                continue;
+            }
+
+            $candidate = $baseReal . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rel);
+            if (! file_exists($candidate) && ! is_link($candidate)) {
+                continue;
+            }
+            if (is_link($candidate) || is_dir($candidate)) {
+                continue;
+            }
+            $realTarget = realpath($candidate);
+            if ($realTarget === false || strpos($realTarget, $baseRealPrefix) !== 0) {
+                continue;
+            }
+
+            if (@unlink($realTarget)) {
+                $result['removed_count']++;
+                if (count($result['removed_sample']) < 25) {
+                    $result['removed_sample'][] = $rel;
+                }
+            }
+        }
+
+        $deleteDirs = isset($manifest['delete_dirs_if_empty']) && is_array($manifest['delete_dirs_if_empty'])
+            ? $manifest['delete_dirs_if_empty']
+            : [];
+        usort($deleteDirs, static function ($a, $b) {
+            return strlen((string) $b) <=> strlen((string) $a);
+        });
+
+        foreach ($deleteDirs as $rawDir) {
+            $dirRel = trim($this->normalizeEntryName((string) $rawDir), '/');
+            if ($dirRel === '' || $this->isUnsafeRelativePath($dirRel)) {
+                continue;
+            }
+            $lowerDir = strtolower($dirRel);
+            if (
+                strpos($lowerDir, 'assets/uploads') === 0
+                || strpos($lowerDir, 'assets/anexos') === 0
+                || strpos($lowerDir, 'assets/arquivos') === 0
+                || strpos($lowerDir, 'assets/userimage') === 0
+            ) {
+                continue;
+            }
+            $dirPath = $baseReal . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $dirRel);
+            if (! is_dir($dirPath) || is_link($dirPath)) {
+                continue;
+            }
+            $realDir = realpath($dirPath);
+            if ($realDir === false || $realDir === $baseReal || strpos($realDir . DIRECTORY_SEPARATOR, $baseRealPrefix) !== 0) {
+                continue;
+            }
+            $entries = @scandir($realDir);
+            if (is_array($entries) && count($entries) === 2) {
+                @rmdir($realDir);
+            }
+        }
     }
 }

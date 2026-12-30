@@ -50,6 +50,31 @@ Escolha o ambiente onde você vai rodar o Map-OS ERP:
 
 ---
 
+## O que já vem ativado por padrão
+
+Para facilitar a instalação por pessoas leigas, o sistema já sai pronto de fábrica com:
+
+- **Banco e acentuação/emojis:** `utf8mb4` / `utf8mb4_unicode_ci` configurado em `application/.env.example`.
+- **Segurança web:** proteção CSRF rotativa, cookies `HttpOnly`, filtro XSS e sessão de 24 horas (sem queda por inatividade no expediente).
+- **URLs amigáveis (`.htaccess`):** já pronto para o painel e a Vitrine Online.
+- **Interface moderna:** menu lateral organizado em submenus, controle de estoque e edição de O.S./Vendas ativos.
+- **Comissões e metas:** painéis, coluna nas listagens e abatimento no lucro já habilitados.
+- **Atualizações online via GitHub:** conectado ao canal **Estável** (`feliphferreira/mapos-erp`) com verificação automática em segundo plano e backup automático do banco antes de atualizar.
+- **Instalador inteligente (`/install`):** já pré-preenche `localhost` e detecta automaticamente a URL do sistema.
+
+### O que fica desativado por padrão por segurança
+
+Você só precisa ativar em **Configurações** quando realmente for usar:
+
+- **API REST** (para integração com apps externos)
+- **E-mail SMTP** (para envio automático de e-mails aos clientes)
+- **Gateways de pagamento** (Mercado Pago, Efí e Asaas)
+- **Multi-Lojas / Filiais** (gestão de múltiplas unidades)
+- **Autenticação em Dois Fatores (2FA)** (ativada individualmente em *Meu Perfil*)
+- **Canais Beta e Canary** (ocultos por padrão; apenas o canal **Estável** vem ativo)
+
+---
+
 ## Como Atualizar um Sistema Já Instalado
 
 1. Acesse o sistema com uma conta administradora (`cSistema`).
