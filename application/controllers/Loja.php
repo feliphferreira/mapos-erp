@@ -605,8 +605,11 @@ class Loja extends CI_Controller
             return $jsonResp(['result' => false, 'message' => 'Sua sacola está vazia.'], 400);
         }
 
-        // Limite simples na sessão contra abuso (máx 6 orçamentos em 5 minutos)
+        // Limite por IP e sessão contra abuso (máx 6 orçamentos em 5 minutos)
         $agora = time();
+        if (! $this->verificarRateLimitIp('pedido_whatsapp', 6, 300, false)) {
+            return $jsonResp(['result' => false, 'message' => 'Muitas solicitações em sequência. Aguarde alguns minutos ou chame direto no WhatsApp.'], 429);
+        }
         $histReq = $this->session->userdata('vitrine_rate_limit') ?: [];
         $histReq = array_values(array_filter($histReq, static function ($ts) use ($agora) {
             return ($agora - (int) $ts) < 300;
@@ -785,6 +788,7 @@ class Loja extends CI_Controller
             }
         }
 
+        $this->verificarRateLimitIp('pedido_whatsapp', 6, 300, true);
         $histReq[] = $agora;
         $this->session->set_userdata('vitrine_rate_limit', $histReq);
 
@@ -821,5 +825,65 @@ class Loja extends CI_Controller
             'pedido_url' => $pedidoUrl,
             'whatsapp_url' => $whatsappUrl,
         ]);
+    }
+
+    /**
+     * Rate-limit persistente por IP em disco (imune a descarte de cookies de sessão).
+     */
+    private function verificarRateLimitIp(string $acao, int $maxReqs = 6, int $janelaSeg = 300, bool $registrar = false): bool
+    {
+        $dir = APPPATH . 'cache' . DIRECTORY_SEPARATOR . 'vitrine_rl';
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0750, true);
+        }
+        if (! is_dir($dir) || ! is_writable($dir)) {
+            return true;
+        }
+
+        // Limpeza probabilística de arquivos antigos (> 1h)
+        if (mt_rand(1, 20) === 1) {
+            $agoraLimpeza = time();
+            foreach ((array) @glob($dir . DIRECTORY_SEPARATOR . '*.json') as $oldFile) {
+                if (is_file($oldFile) && ($agoraLimpeza - (int) @filemtime($oldFile)) > 3600) {
+                    @unlink($oldFile);
+                }
+            }
+        }
+
+        $ip = trim((string) $this->input->ip_address());
+        $hash = hash('sha256', $acao . '|' . ($ip !== '' ? $ip : 'unknown'));
+        $filePath = $dir . DIRECTORY_SEPARATOR . $hash . '.json';
+        $agora = time();
+
+        $fp = @fopen($filePath, 'c+');
+        if (! $fp) {
+            return true;
+        }
+
+        $permitido = true;
+        if (@flock($fp, LOCK_EX)) {
+            rewind($fp);
+            $raw = stream_get_contents($fp);
+            $hist = $raw ? @json_decode($raw, true) : [];
+            if (! is_array($hist)) {
+                $hist = [];
+            }
+            $hist = array_values(array_filter($hist, static function ($ts) use ($agora, $janelaSeg) {
+                return ($agora - (int) $ts) < $janelaSeg;
+            }));
+
+            if (count($hist) >= $maxReqs) {
+                $permitido = false;
+            } elseif ($registrar) {
+                $hist[] = $agora;
+                ftruncate($fp, 0);
+                rewind($fp);
+                fwrite($fp, json_encode($hist));
+            }
+            @flock($fp, LOCK_UN);
+        }
+        fclose($fp);
+
+        return $permitido;
     }
 }

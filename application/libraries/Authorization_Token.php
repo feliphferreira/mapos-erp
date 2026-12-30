@@ -22,6 +22,11 @@ use Firebase\JWT\JWT;
 class Authorization_Token
 {
     /**
+     * CodeIgniter instance
+     */
+    protected $CI;
+
+    /**
      * Token Key
      */
     protected $token_key;
@@ -56,7 +61,10 @@ class Authorization_Token
         $this->token_key = $this->CI->config->item('jwt_key');
         $this->token_algorithm = $this->CI->config->item('jwt_algorithm');
         $this->token_header = $this->CI->config->item('token_header');
-        $this->token_expire_time = $this->CI->config->item('token_expire_time');
+        $this->token_expire_time = (int) $this->CI->config->item('token_expire_time');
+        if ($this->token_expire_time <= 0) {
+            $this->token_expire_time = 3600;
+        }
     }
 
     /**
@@ -109,7 +117,7 @@ class Authorization_Token
 
                 if (! empty($token_decode) and is_object($token_decode)) {
                     // Check Token API Time [API_TIME]
-                    if (empty($token_decode->API_TIME or ! is_numeric($token_decode->API_TIME))) {
+                    if (empty($token_decode->API_TIME) || ! is_numeric($token_decode->API_TIME)) {
 
                         return ['status' => false, 'message' => 'Token Time Not Define!'];
                     } else {

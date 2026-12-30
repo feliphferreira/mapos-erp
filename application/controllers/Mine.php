@@ -38,50 +38,53 @@ class Mine extends CI_Controller
 
     public function senhaSalvar()
     {
+        if (strtolower((string) $this->input->method()) !== 'post') {
+            return redirect('mine');
+        }
+
         $this->load->library('form_validation');
         $data['custom_error'] = '';
         $this->form_validation->set_rules('senha', 'Senha', 'required');
 
-        if ($this->input->post('token') == null || $this->input->post('token') == '') {
+        $tokenStr = trim((string) $this->input->post('token'));
+        if ($tokenStr === '') {
             return redirect('mine');
         }
         if ($this->form_validation->run() == false) {
-            echo json_encode(['result' => false, 'message' => 'Por favor digite uma senha']);
-        } else {
-            $token = $this->check_token($this->input->post('token'));
-            $cliente = $this->check_credentials($token->email);
-
-            if ($token == null && $cliente == null) {
-                $session_mine_data = ['nome' => 'Inexistente'];
-                $this->session->set_userdata($session_mine_data);
-                log_info('Alteração de senha. Porém, os dados de acesso estão incorretos.');
-                echo json_encode(['result' => false, 'message' => 'Os dados de acesso estão incorretos.']);
-            } else {
-                if ($token->email == $cliente->email) {
-                    $data = [
-                        'senha' => password_hash($this->input->post('senha'), PASSWORD_DEFAULT),
-                    ];
-
-                    $dataToken = [
-                        'token_utilizado' => true,
-                    ];
-                    $this->load->model('resetSenhas_model', '', true);
-                    if ($this->Conecte_model->edit('clientes', $data, 'idClientes', $cliente->idClientes) == true) {
-                        if ($this->resetSenhas_model->edit('resets_de_senha', $dataToken, 'id', $token->id) == true) {
-                            $session_mine_data = $cliente->nomeCliente ? ['nome' => $cliente->nomeCliente] : ['nome' => 'Inexistente'];
-                            $this->session->set_userdata($session_mine_data);
-                            log_info('Alteração da senha realizada com sucesso.');
-                            echo json_encode(['result' => true]);
-                        }
-                    }
-                } else {
-                    $session_mine_data = ($cliente && isset($cliente->nomeCliente)) ? ['nome' => $cliente->nomeCliente] : ['nome' => 'Inexistente'];
-                    $this->session->set_userdata($session_mine_data);
-                    log_info('Alteração de senha. Porém, dados divergentes.');
-                    echo json_encode(['result' => false, 'message' => 'Dados divergentes.']);
-                }
-            }
+            echo json_encode(['result' => false, 'message' => 'Por favor digite uma senha', 'MAPOS_TOKEN' => $this->security->get_csrf_hash()]);
+            return;
         }
+
+        $token = $this->check_token($tokenStr);
+        if (! $token || ! empty($token->token_utilizado) || $this->validateDate($token->data_expiracao)) {
+            log_info('Tentativa de alteração de senha com token inválido, utilizado ou expirado.');
+            echo json_encode(['result' => false, 'message' => 'Token inválido ou expirado.', 'MAPOS_TOKEN' => $this->security->get_csrf_hash()]);
+            return;
+        }
+
+        $cliente = $this->check_credentials($token->email);
+        if (! $cliente || $token->email !== $cliente->email) {
+            log_info('Alteração de senha. Porém, os dados de acesso estão incorretos ou divergentes.');
+            echo json_encode(['result' => false, 'message' => 'Os dados de acesso estão incorretos.', 'MAPOS_TOKEN' => $this->security->get_csrf_hash()]);
+            return;
+        }
+
+        $data = [
+            'senha' => password_hash((string) $this->input->post('senha'), PASSWORD_DEFAULT),
+        ];
+        $dataToken = [
+            'token_utilizado' => true,
+        ];
+        $this->load->model('resetSenhas_model', '', true);
+        if ($this->Conecte_model->edit('clientes', $data, 'idClientes', (int) $cliente->idClientes) == true) {
+            $this->resetSenhas_model->edit('resets_de_senha', $dataToken, 'id', (int) $token->id);
+            $this->session->sess_regenerate(true);
+            log_info('Alteração da senha realizada com sucesso.');
+            echo json_encode(['result' => true, 'MAPOS_TOKEN' => $this->security->get_csrf_hash()]);
+            return;
+        }
+
+        echo json_encode(['result' => false, 'message' => 'Não foi possível alterar a senha.', 'MAPOS_TOKEN' => $this->security->get_csrf_hash()]);
     }
 
     public function tokenManual()
@@ -195,35 +198,40 @@ class Mine extends CI_Controller
 
     public function gerarTokenResetarSenha()
     {
-        if (! $cliente = $this->check_credentials($this->input->post('email'))) {
-            $this->session->set_flashdata(['error' => 'Os dados de acesso estão incorretos.']);
-            $session_mine_data = $cliente ? ['nome' => $cliente->nomeCliente] : ['nome' => 'Inexistente'];
-            $this->session->set_userdata($session_mine_data);
-            log_info('Cliente solicitou alteração de senha. Porém falhou ao realizar solicitação!');
-            redirect($_SERVER['HTTP_REFERER']);
-        } else {
-            $this->load->helper('string');
+        if (strtolower((string) $this->input->method()) !== 'post') {
+            return redirect(site_url('mine/resetarSenha'));
+        }
+
+        $email = trim((string) $this->input->post('email'));
+        $ip = (string) $this->input->ip_address();
+        $this->load->library('Limite_login');
+        if ($this->limite_login->bloqueado('cliente_reset', $email, $ip)) {
+            $this->session->set_flashdata('error', Limite_login::MENSAGEM);
+            return redirect(site_url('mine/resetarSenha'));
+        }
+        $this->limite_login->registrarFalha('cliente_reset', $email, $ip);
+
+        $cliente = $email !== '' ? $this->check_credentials($email) : null;
+        if ($cliente) {
             $this->load->model('resetSenhas_model', '', true);
             $data = [
                 'email' => $cliente->email,
-                'token' => random_string('alnum', 32),
+                'token' => bin2hex(random_bytes(32)),
                 'data_expiracao' => date('Y-m-d H:i:s'),
             ];
             if ($this->resetSenhas_model->add('resets_de_senha', $data) == true) {
                 $this->enviarRecuperarSenha($cliente->idClientes, $cliente->email, 'Recuperar Senha', json_encode($data));
-                $session_mine_data = ['nome' => $cliente->nomeCliente];
-                $this->session->set_userdata($session_mine_data);
                 log_info('Cliente solicitou alteração de senha.');
-                $this->session->set_flashdata('success', 'Solicitação realizada com sucesso! <br> Um e-mail com as instruções será enviado para ' . $cliente->email);
-                redirect(base_url() . 'index.php/mine');
             } else {
-                $this->session->set_flashdata('error', 'Falha ao realizar solicitação!');
-                $session_mine_data = $cliente->nomeCliente ? ['nome' => $cliente->nomeCliente] : ['nome' => 'Inexistente'];
-                $this->session->set_userdata($session_mine_data);
-                log_info('Cliente solicitou alteração de senha. Porém falhou ao realizar solicitação!');
-                redirect(current_url());
+                log_info('Cliente solicitou alteração de senha. Porém falhou ao gravar token.');
             }
+        } else {
+            log_info('Solicitação de recuperação de senha para e-mail não localizado.');
         }
+
+        // Resposta neutra para evitar enumeração de e-mails cadastrados
+        $this->session->set_flashdata('success', 'Se o e-mail informado estiver cadastrado, enviaremos as instruções de recuperação em instantes.');
+        return redirect(site_url('mine'));
     }
 
     public function login()
@@ -237,45 +245,53 @@ class Mine extends CI_Controller
         $this->form_validation->set_rules('email', 'E-mail', 'valid_email|required|trim');
         $this->form_validation->set_rules('senha', 'Senha', 'required|trim');
         if ($this->form_validation->run() == false) {
-            echo json_encode(['result' => false, 'message' => validation_errors()]);
-        } else {
-            $email = $this->input->post('email');
-            $password = $this->input->post('senha');
-            $cliente = $this->check_credentials($email);
-
-            if ($cliente) {
-                // Verificar credenciais do usuário
-                if (password_verify($password, $cliente->senha)) {
-                    $session_mine_data = [
-                        'nome' => $cliente->nomeCliente, 
-                        'cliente_id' => $cliente->idClientes, 
-                        'email' => $cliente->email, 
-                        'conectado' => true, 
-                        'isCliente' => true
-                    ];
-                    $this->session->set_userdata($session_mine_data);
-                    log_info($_SERVER['REMOTE_ADDR'] . ' Efetuou login no sistema');
-
-                    // Registrar login na auditoria
-                    $this->load->model('Audit_model');
-                    $log_data = [
-                        'usuario' => $cliente->nomeCliente,
-                        'tarefa' => 'Cliente ' . $cliente->nomeCliente . ' efetuou login',
-                        'data' => date('Y-m-d'),
-                        'hora' => date('H:i:s'),
-                        'ip' => $_SERVER['REMOTE_ADDR']
-                    ];
-
-                    $this->Audit_model->add($log_data);
-
-                    echo json_encode(['result' => true]);
-                } else {
-                    echo json_encode(['result' => false, 'message' => 'Os dados de acesso estão incorretos.', 'MAPOS_TOKEN' => $this->security->get_csrf_hash()]);
-                }
-            } else {
-                echo json_encode(['result' => false, 'message' => 'Usuário não encontrado, verifique se suas credenciais estão corretas.', 'MAPOS_TOKEN' => $this->security->get_csrf_hash()]);
-            }
+            echo json_encode(['result' => false, 'message' => validation_errors(), 'MAPOS_TOKEN' => $this->security->get_csrf_hash()]);
+            return;
         }
+
+        $email = trim((string) $this->input->post('email'));
+        $password = (string) $this->input->post('senha');
+        $ip = (string) $this->input->ip_address();
+
+        $this->load->library('Limite_login');
+        if ($this->limite_login->bloqueado('cliente', $email, $ip)) {
+            echo json_encode(['result' => false, 'message' => Limite_login::MENSAGEM, 'MAPOS_TOKEN' => $this->security->get_csrf_hash()]);
+            return;
+        }
+
+        $cliente = $this->check_credentials($email);
+
+        if ($cliente && password_verify($password, (string) $cliente->senha)) {
+            $this->limite_login->registrarSucesso('cliente', $email);
+            $this->session->sess_regenerate(true);
+            $session_mine_data = [
+                'nome' => $cliente->nomeCliente,
+                'cliente_id' => $cliente->idClientes,
+                'email' => $cliente->email,
+                'conectado' => true,
+                'isCliente' => true,
+            ];
+            $this->session->set_userdata($session_mine_data);
+            log_info($ip . ' Efetuou login no portal do cliente');
+
+            // Registrar login na auditoria
+            $this->load->model('Audit_model');
+            $log_data = [
+                'usuario' => $cliente->nomeCliente,
+                'tarefa' => 'Cliente ' . $cliente->nomeCliente . ' efetuou login',
+                'data' => date('Y-m-d'),
+                'hora' => date('H:i:s'),
+                'ip' => $ip,
+            ];
+
+            $this->Audit_model->add($log_data);
+
+            echo json_encode(['result' => true]);
+            return;
+        }
+
+        $this->limite_login->registrarFalha('cliente', $email, $ip);
+        echo json_encode(['result' => false, 'message' => 'Os dados de acesso estão incorretos.', 'MAPOS_TOKEN' => $this->security->get_csrf_hash()]);
     }
 
     public function painel()
@@ -355,7 +371,7 @@ class Mine extends CI_Controller
                 ];
             }
 
-            if ($this->Conecte_model->edit('clientes', $data, 'idClientes', $this->input->post('idClientes')) == true) {
+            if ($this->Conecte_model->edit('clientes', $data, 'idClientes', (int) $this->session->userdata('cliente_id')) == true) {
                 $this->session->set_flashdata('success', 'Dados editados com sucesso!');
                 redirect(base_url() . 'index.php/mine/conta');
             } else {
@@ -510,18 +526,26 @@ class Mine extends CI_Controller
             redirect('mine');
         }
 
-        if (! $this->uri->segment(3) || ! is_numeric($this->uri->segment(3))) {
+        $cobrancaId = (int) ($id ?: $this->uri->segment(3));
+        if ($cobrancaId <= 0) {
             $this->session->set_flashdata('error', 'Item não pode ser encontrado, parâmetro não foi passado corretamente.');
-            redirect('mapos');
+            redirect(site_url('mine/cobrancas/'));
+            return;
         }
 
-        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eCobranca')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para atualizar cobrança.');
-            redirect(base_url());
+        $cobranca = $this->db->select('idCobranca, clientes_id')
+            ->where('idCobranca', $cobrancaId)
+            ->limit(1)
+            ->get('cobrancas')
+            ->row();
+        if (! $cobranca || (int) $cobranca->clientes_id !== (int) $this->session->userdata('cliente_id')) {
+            $this->session->set_flashdata('error', 'Esta cobrança não pertence ao cliente logado.');
+            redirect(site_url('mine/cobrancas/'));
+            return;
         }
 
         $this->load->model('cobrancas_model');
-        $this->cobrancas_model->atualizarStatus($this->uri->segment(3));
+        $this->cobrancas_model->atualizarStatus($cobrancaId);
 
         redirect(site_url('mine/cobrancas/'));
     }
@@ -532,18 +556,26 @@ class Mine extends CI_Controller
             redirect('mine');
         }
 
-        if (! $this->uri->segment(3) || ! is_numeric($this->uri->segment(3))) {
+        $cobrancaId = (int) $this->uri->segment(3);
+        if ($cobrancaId <= 0) {
             $this->session->set_flashdata('error', 'Item não pode ser encontrado, parâmetro não foi passado corretamente.');
-            redirect('mapos');
+            redirect(site_url('mine/cobrancas/'));
+            return;
         }
 
-        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eCobranca')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para atualizar cobrança.');
-            redirect(base_url());
+        $cobranca = $this->db->select('idCobranca, clientes_id')
+            ->where('idCobranca', $cobrancaId)
+            ->limit(1)
+            ->get('cobrancas')
+            ->row();
+        if (! $cobranca || (int) $cobranca->clientes_id !== (int) $this->session->userdata('cliente_id')) {
+            $this->session->set_flashdata('error', 'Esta cobrança não pertence ao cliente logado.');
+            redirect(site_url('mine/cobrancas/'));
+            return;
         }
 
         $this->load->model('cobrancas_model');
-        $this->cobrancas_model->enviarEmail($this->uri->segment(3));
+        $this->cobrancas_model->enviarEmail($cobrancaId);
         $this->session->set_flashdata('success', 'Email adicionado na fila.');
 
         redirect(site_url('mine/cobrancas/'));
@@ -602,28 +634,36 @@ class Mine extends CI_Controller
             redirect('mine');
         }
 
+        $osId = (int) ($id ?: $this->uri->segment(3));
+        if ($osId <= 0) {
+            redirect('mine/os');
+            return;
+        }
+
         $data['menuOs'] = 'os';
         $data['custom_error'] = '';
         $this->load->model('mapos_model');
         $this->load->model('os_model');
 
-        $data['pix_key'] = $this->db->where('config', 'pix_key')->get('configuracoes')->row_object()->valor;
-        $data['result'] = $this->os_model->getById($this->uri->segment(3));
-        $data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3));
-        $data['servicos'] = $this->os_model->getServicos($this->uri->segment(3));
-        $data['anexos'] = $this->os_model->getAnexos($this->uri->segment(3));
+        $data['result'] = $this->os_model->getById($osId);
+        if (! $data['result'] || (int) $data['result']->idClientes !== (int) $this->session->userdata('cliente_id')) {
+            $this->session->set_flashdata('error', 'Esta OS não pertence ao cliente logado.');
+            redirect('mine/painel');
+            return;
+        }
+
+        $pixRow = $this->db->where('config', 'pix_key')->get('configuracoes')->row_object();
+        $data['pix_key'] = $pixRow ? (string) $pixRow->valor : '';
+        $data['produtos'] = $this->os_model->getProdutos($osId);
+        $data['servicos'] = $this->os_model->getServicos($osId);
+        $data['anexos'] = $this->os_model->getAnexos($osId);
         $data['emitente'] = $this->mapos_model->getEmitente();
         $data['qrCode'] = $this->os_model->getQrCode(
-            $id,
+            $osId,
             $data['pix_key'],
             $data['emitente']
         );
         $data['chaveFormatada'] = $this->formatarChave($data['pix_key']);
-
-        if ($data['result']->idClientes != $this->session->userdata('cliente_id')) {
-            $this->session->set_flashdata('error', 'Esta OS não pertence ao cliente logado.');
-            redirect('mine/painel');
-        }
 
         $data['output'] = 'conecte/visualizar_os';
         $this->load->view('conecte/template', $data);
@@ -710,26 +750,34 @@ class Mine extends CI_Controller
             redirect('mine');
         }
 
+        $osId = (int) ($id ?: $this->uri->segment(3));
+        if ($osId <= 0) {
+            redirect('mine/os');
+            return;
+        }
+
         $data['menuOs'] = 'os';
         $this->data['custom_error'] = '';
         $this->load->model('mapos_model');
         $this->load->model('os_model');
-        $data['result'] = $this->os_model->getById($this->uri->segment(3));
-        $data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3));
-        $data['servicos'] = $this->os_model->getServicos($this->uri->segment(3));
+        $data['result'] = $this->os_model->getById($osId);
+        if (! $data['result'] || (int) $data['result']->idClientes !== (int) $this->session->userdata('cliente_id')) {
+            $this->session->set_flashdata('error', 'Esta OS não pertence ao cliente logado.');
+            redirect('mine/painel');
+            return;
+        }
+
+        $data['produtos'] = $this->os_model->getProdutos($osId);
+        $data['servicos'] = $this->os_model->getServicos($osId);
         $data['emitente'] = $this->mapos_model->getEmitente();
-        $data['pix_key'] = $this->db->where('config', 'pix_key')->get('configuracoes')->row_object()->valor;
+        $pixRow = $this->db->where('config', 'pix_key')->get('configuracoes')->row_object();
+        $data['pix_key'] = $pixRow ? (string) $pixRow->valor : '';
         $data['qrCode'] = $this->os_model->getQrCode(
-            $id,
+            $osId,
             $data['pix_key'],
             $data['emitente']
         );
-        $data['chaveFormatada'] = $this->formatarChave($data['pix_key']);      
-
-        if ($data['result']->idClientes != $this->session->userdata('cliente_id')) {
-            $this->session->set_flashdata('error', 'Esta OS não pertence ao cliente logado.');
-            redirect('mine/painel');
-        }
+        $data['chaveFormatada'] = $this->formatarChave($data['pix_key']);
 
         $this->load->view('conecte/imprimirOs', $data);
     }
@@ -740,27 +788,35 @@ class Mine extends CI_Controller
             redirect('mine');
         }
 
+        $vendaId = (int) ($id ?: $this->uri->segment(3));
+        if ($vendaId <= 0) {
+            redirect('mine/compras');
+            return;
+        }
+
         $data['menuVendas'] = 'vendas';
         $data['custom_error'] = '';
         $this->load->model('mapos_model');
         $this->load->model('os_model');
-        $this->load->model('vendas_model');        
+        $this->load->model('vendas_model');
 
-        $data['result'] = $this->vendas_model->getById($this->uri->segment(3));
-        $data['produtos'] = $this->vendas_model->getProdutos($this->uri->segment(3));
+        $data['result'] = $this->vendas_model->getById($vendaId);
+        if (! $data['result'] || (int) $data['result']->clientes_id !== (int) $this->session->userdata('cliente_id')) {
+            $this->session->set_flashdata('error', 'Esta venda não pertence ao cliente logado.');
+            redirect('mine/painel');
+            return;
+        }
+
+        $data['produtos'] = $this->vendas_model->getProdutos($vendaId);
         $data['emitente'] = $this->mapos_model->getEmitente();
-        $data['pix_key'] = $this->db->where('config', 'pix_key')->get('configuracoes')->row_object()->valor;
+        $pixRow = $this->db->where('config', 'pix_key')->get('configuracoes')->row_object();
+        $data['pix_key'] = $pixRow ? (string) $pixRow->valor : '';
         $data['qrCode'] = $this->vendas_model->getQrCode(
-            $id,
+            $vendaId,
             $data['pix_key'],
             $data['emitente']
         );
         $data['chaveFormatada'] = $this->formatarChave($data['pix_key']);
-        
-        if ($data['result']->clientes_id != $this->session->userdata('cliente_id')) {
-            $this->session->set_flashdata('error', 'Esta OS não pertence ao cliente logado.');
-            redirect('mine/painel');
-        }
 
         $data['output'] = 'conecte/visualizar_compra';
 
@@ -773,6 +829,12 @@ class Mine extends CI_Controller
             redirect('mine');
         }
 
+        $vendaId = (int) ($id ?: $this->uri->segment(3));
+        if ($vendaId <= 0) {
+            redirect('mine/compras');
+            return;
+        }
+
         $data['menuVendas'] = 'vendas';
         $data['custom_error'] = '';
 
@@ -780,53 +842,32 @@ class Mine extends CI_Controller
         $this->load->model('vendas_model');
         $this->load->model('os_model');
 
-        $data['result'] = $this->vendas_model->getById($id);
-        $data['produtos'] = $this->vendas_model->getProdutos($id);
-        $data['emitente'] = $this->mapos_model->getEmitente();
-
-        $data['pix_key'] = $this->db->where('config', 'pix_key')->get('configuracoes')->row_object()->valor;
-        $data['qrCode'] = $this->vendas_model->getQrCode($id, $data['pix_key'], $data['emitente']);
-        $data['chaveFormatada'] = $this->formatarChave($data['pix_key']);
-
-        if ($data['result']->clientes_id != $this->session->userdata('cliente_id')) {
+        $data['result'] = $this->vendas_model->getById($vendaId);
+        if (! $data['result'] || (int) $data['result']->clientes_id !== (int) $this->session->userdata('cliente_id')) {
             $this->session->set_flashdata('error', 'Esta venda não pertence ao cliente logado.');
             redirect('mine/painel');
+            return;
         }
+
+        $data['produtos'] = $this->vendas_model->getProdutos($vendaId);
+        $data['emitente'] = $this->mapos_model->getEmitente();
+
+        $pixRow = $this->db->where('config', 'pix_key')->get('configuracoes')->row_object();
+        $data['pix_key'] = $pixRow ? (string) $pixRow->valor : '';
+        $data['qrCode'] = $this->vendas_model->getQrCode($vendaId, $data['pix_key'], $data['emitente']);
+        $data['chaveFormatada'] = $this->formatarChave($data['pix_key']);
 
         $this->load->view('conecte/imprimirVenda', $data);
     }
 
     public function minha_ordem_de_servico($y = null, $when = null)
     {
-        if (($y != null) && (is_numeric($y))) {
-            // Do not forget this number -> 44023
-            // function sending => y = (7653 * ID) + 44023
-            // function recieving => x = (y - 44023) / 7653
-
-            // Example ID = 2 | y = 59329
-
-            $y = intval($y);
-            $id = ($y - 44023) / 7653;
-
-            $data['menuOs'] = 'os';
-            $this->data['custom_error'] = '';
-            $this->load->model('mapos_model');
-            $this->load->model('os_model');
-            $data['result'] = $this->os_model->getById($id);
-            if ($data['result'] == null) {
-                // Resposta em caso de não encontrar a ordem de serviço
-                //$this->load->view('conecte/login');
-            } else {
-                $data['produtos'] = $this->os_model->getProdutos($id);
-                $data['servicos'] = $this->os_model->getServicos($id);
-                $data['emitente'] = $this->mapos_model->getEmitente();
-
-                $this->load->view('conecte/minha_os', $data);
-            }
-        } else {
-            // Resposta em caso de não encontrar a ordem de serviço
-            //$this->load->view('conecte/');
-        }
+        // Rota legada desativada por segurança (evita enumeração direta de O.S. sem autenticação).
+        // Utilize os links assinados por HMAC (/pedido/os/{id}/{token}) ou o Portal do Cliente (/mine).
+        return $this->output
+            ->set_status_header(410)
+            ->set_content_type('text/html', 'utf-8')
+            ->set_output('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link desativado</title></head><body style="font-family:sans-serif;max-width:520px;margin:60px auto;padding:20px;text-align:center;color:#1e293b;"><h2>Link público antigo desativado</h2><p>Por segurança dos seus dados, este endereço antigo não está mais disponível. Solicite o link atualizado da sua O.S. ou acesse o Portal do Cliente.</p><p><a href="' . htmlspecialchars(site_url('mine'), ENT_QUOTES, 'UTF-8') . '" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:8px;">Acessar Portal do Cliente</a></p></body></html>');
     }
 
     public function adicionarOs()
@@ -901,25 +942,33 @@ class Mine extends CI_Controller
 
     public function detalhesOs($id = null)
     {
-        if (is_numeric($id) && $id != null) {
-            $this->load->model('mapos_model');
-            $this->load->model('os_model');
-
-            $this->data['result'] = $this->os_model->getById($id);
-            $this->data['produtos'] = $this->os_model->getProdutos($id);
-            $this->data['servicos'] = $this->os_model->getServicos($id);
-            $this->data['anexos'] = $this->os_model->getAnexos($id);
-
-            if ($this->data['result']->idClientes != $this->session->userdata('cliente_id')) {
-                $this->session->set_flashdata('error', 'Esta OS não pertence ao cliente logado.');
-                redirect('mine/painel');
-            }
-
-            $this->data['output'] = 'conecte/detalhes_os';
-            $this->load->view('conecte/template', $this->data);
-        } else {
-            echo 'teste';
+        if (! session_id() || ! $this->session->userdata('conectado')) {
+            redirect('mine');
+            return;
         }
+
+        $osId = (int) $id;
+        if ($osId <= 0) {
+            redirect('mine/os');
+            return;
+        }
+
+        $this->load->model('mapos_model');
+        $this->load->model('os_model');
+
+        $this->data['result'] = $this->os_model->getById($osId);
+        if (! $this->data['result'] || (int) $this->data['result']->idClientes !== (int) $this->session->userdata('cliente_id')) {
+            $this->session->set_flashdata('error', 'Esta OS não pertence ao cliente logado.');
+            redirect('mine/painel');
+            return;
+        }
+
+        $this->data['produtos'] = $this->os_model->getProdutos($osId);
+        $this->data['servicos'] = $this->os_model->getServicos($osId);
+        $this->data['anexos'] = $this->os_model->getAnexos($osId);
+
+        $this->data['output'] = 'conecte/detalhes_os';
+        $this->load->view('conecte/template', $this->data);
     }
 
     public function cadastrar()
@@ -932,13 +981,29 @@ class Mine extends CI_Controller
         if ($this->form_validation->run('clientes') == false) {
             $this->data['custom_error'] = (validation_errors() ? '<div class="form_error">' . validation_errors() . '</div>' : false);
         } else {
+            $ip = (string) $this->input->ip_address();
+            $email = trim((string) set_value('email'));
+            $this->load->library('Limite_login');
+            if ($this->limite_login->bloqueado('cliente_cadastro', '', $ip)) {
+                $this->session->set_flashdata('error', Limite_login::MENSAGEM);
+                $this->load->view('conecte/cadastrar', $this->data);
+                return;
+            }
+            $this->limite_login->registrarFalha('cliente_cadastro', '', $ip);
+
+            if ($email !== '' && $this->check_credentials($email)) {
+                $this->session->set_flashdata('error', 'Não foi possível concluir o cadastro. Verifique os dados ou utilize a recuperação de senha.');
+                $this->load->view('conecte/cadastrar', $this->data);
+                return;
+            }
+
             $data = [
                 'nomeCliente' => set_value('nomeCliente'),
                 'documento' => set_value('documento'),
                 'telefone' => set_value('telefone'),
                 'celular' => $this->input->post('celular'),
-                'email' => set_value('email'),
-                'senha' => password_hash($this->input->post('senha'), PASSWORD_DEFAULT),
+                'email' => $email,
+                'senha' => password_hash((string) $this->input->post('senha'), PASSWORD_DEFAULT),
                 'rua' => set_value('rua'),
                 'complemento' => set_value('complemento'),
                 'numero' => set_value('numero'),
@@ -955,7 +1020,7 @@ class Mine extends CI_Controller
             if ($id > 0) {
                 $this->enviarEmailBoasVindas($id);
                 $this->enviarEmailTecnicoNotificaClienteNovo($id);
-                $this->session->set_flashdata('success', 'Cadastro realizado com sucesso! <br> Um e-mail de boas vindas será enviado para ' . $data['email']);
+                $this->session->set_flashdata('success', 'Cadastro realizado com sucesso! Um e-mail de boas-vindas será enviado para o endereço informado.');
                 redirect('mine');
             } else {
                 $this->session->set_flashdata('error', 'Falha ao realizar cadastro!');
@@ -969,16 +1034,40 @@ class Mine extends CI_Controller
     {
         if (! session_id() || ! $this->session->userdata('conectado')) {
             redirect('mine');
+            return;
         }
-        if ($id != null && is_numeric($id)) {
-            $this->db->where('idAnexos', $id);
-            $file = $this->db->get('anexos', 1)->row();
+        $anexoId = (int) $id;
+        if ($anexoId <= 0) {
+            redirect('mine/os');
+            return;
+        }
 
-            $this->load->library('zip');
-            $path = $file->path;
-            $this->zip->read_file($path . '/' . $file->anexo);
-            $this->zip->download('file' . date('d-m-Y-H.i.s') . '.zip');
+        $file = $this->db->select('anexos.path, anexos.anexo')
+            ->from('anexos')
+            ->join('os', 'os.idOs = anexos.os_id')
+            ->where('anexos.idAnexos', $anexoId)
+            ->where('os.clientes_id', (int) $this->session->userdata('cliente_id'))
+            ->limit(1)
+            ->get()
+            ->row();
+
+        if (! $file || empty($file->path) || empty($file->anexo)) {
+            $this->session->set_flashdata('error', 'Anexo não encontrado ou sem permissão de acesso.');
+            redirect('mine/os');
+            return;
         }
+
+        $baseAnexos = realpath(FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'anexos');
+        $realPath = realpath($file->path . DIRECTORY_SEPARATOR . $file->anexo);
+        if (! $baseAnexos || ! $realPath || strpos($realPath, $baseAnexos . DIRECTORY_SEPARATOR) !== 0 || ! is_file($realPath)) {
+            $this->session->set_flashdata('error', 'Arquivo de anexo inválido ou indisponível.');
+            redirect('mine/os');
+            return;
+        }
+
+        $this->load->library('zip');
+        $this->zip->read_file($realPath);
+        $this->zip->download('file' . date('d-m-Y-H.i.s') . '.zip');
     }
 
     private function check_credentials($email)

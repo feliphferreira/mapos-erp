@@ -179,10 +179,23 @@ class Arquivos extends MY_Controller
             redirect(base_url() . 'index.php/arquivos/');
         }
 
-        $file = $this->arquivos_model->getById($id);
+        $file = $this->arquivos_model->getById((int) $id);
+        if (! $file || empty($file->path)) {
+            $this->session->set_flashdata('error', 'Erro! O arquivo não pode ser localizado.');
+            redirect(site_url('arquivos'));
+            return;
+        }
+
+        $baseArquivos = realpath(FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'arquivos');
+        $realPath = realpath($file->path);
+        if (! $baseArquivos || ! $realPath || strpos($realPath, $baseArquivos . DIRECTORY_SEPARATOR) !== 0 || ! is_file($realPath)) {
+            $this->session->set_flashdata('error', 'Erro! Caminho do arquivo inválido ou indisponível.');
+            redirect(site_url('arquivos'));
+            return;
+        }
+
         $this->load->library('zip');
-        $path = $file->path;
-        $this->zip->read_file($path);
+        $this->zip->read_file($realPath);
         $this->zip->download('file' . date('d-m-Y-H.i.s') . '.zip');
     }
 
@@ -199,11 +212,21 @@ class Arquivos extends MY_Controller
             redirect(site_url('arquivos'));
         }
 
+        $id = (int) $id;
         $file = $this->arquivos_model->getById($id);
+        if (! $file) {
+            $this->session->set_flashdata('error', 'Erro! O arquivo não pode ser localizado.');
+            redirect(site_url('arquivos'));
+            return;
+        }
+
         $this->db->where('idDocumentos', $id);
         if ($this->db->delete('documentos')) {
-            $path = $file->path;
-            unlink($path);
+            $baseArquivos = realpath(FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'arquivos');
+            $realPath = ! empty($file->path) ? realpath($file->path) : false;
+            if ($baseArquivos && $realPath && strpos($realPath, $baseArquivos . DIRECTORY_SEPARATOR) === 0 && is_file($realPath)) {
+                @unlink($realPath);
+            }
             $this->session->set_flashdata('success', 'Arquivo excluido com sucesso!');
             log_info('Removeu um arquivo. ID: ' . $id);
         } else {
@@ -224,13 +247,14 @@ class Arquivos extends MY_Controller
         $arqRel = multilojas_asset_rel_dir('arquivos');
         $config['upload_path'] = './' . $arqRel . '/' . $date;
         $config['allowed_types'] = 'txt|jpg|jpeg|gif|png|pdf|PDF|JPG|JPEG|GIF|PNG';
-        $config['max_size'] = 0;
+        $config['max_size'] = 15360;
         $config['max_width'] = '3000';
         $config['max_height'] = '2000';
         $config['encrypt_name'] = true;
+        $config['detect_mime'] = true;
 
         if (! is_dir('./' . $arqRel . '/' . $date)) {
-            mkdir('./' . $arqRel . '/' . $date, 0777, true);
+            mkdir('./' . $arqRel . '/' . $date, 0755, true);
         }
 
         $this->load->library('upload', $config);

@@ -67,8 +67,7 @@ $itemPayload = json_encode([
                                 aria-selected="<?= $vIdx === 0 ? 'true' : 'false' ?>"
                                 data-var-id="<?= (int) $vd['id'] ?>"
                                 data-var-nome="<?= htmlspecialchars((string) ($vd['nome'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
-                                data-controla-estoque="<?= (int) $vd['_v_ctrl'] ?>"
-                                data-estoque="<?= (int) $vd['_v_qtd'] ?>"
+                                <?= $mostrarEstoqueCfg ? 'data-controla-estoque="' . (int) $vd['_v_ctrl'] . '" data-estoque="' . (int) $vd['_v_qtd'] . '"' : '' ?>
                                 data-img="<?= htmlspecialchars($vd['_v_img'], ENT_QUOTES, 'UTF-8') ?>"
                                 <?= $mostrarPrecoCfg ? 'data-preco="' . number_format((float) $vd['_v_preco'], 2, '.', '') . '"' : '' ?>>
                                 <?= htmlspecialchars((string) ($vd['nome'] ?? ''), ENT_QUOTES, 'UTF-8') ?>

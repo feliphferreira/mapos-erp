@@ -16,6 +16,7 @@ function segurancaCabecalhos(array $env, array $server)
         'X-Content-Type-Options' => 'nosniff',
         'Referrer-Policy' => 'strict-origin-when-cross-origin',
         'Permissions-Policy' => 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()',
+        'X-Permitted-Cross-Domain-Policies' => 'none',
     ];
 
     $padraoMaxAge = ($env['APP_ENVIRONMENT'] ?? '') === 'development' ? 0 : 31536000;

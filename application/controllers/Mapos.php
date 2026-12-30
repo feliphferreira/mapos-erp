@@ -532,22 +532,31 @@ class Mapos extends MY_Controller {
 
         $this->upload_config = [
             'upload_path' => $image_upload_folder,
-            'allowed_types' => 'png|jpg|jpeg|bmp|svg',
+            'allowed_types' => 'png|jpg|jpeg|bmp|webp',
             'max_size' => 2048,
             'remove_space' => true,
             'encrypt_name' => true,
+            'detect_mime' => true,
         ];
 
         $this->upload->initialize($this->upload_config);
 
         if (!$this->upload->do_upload()) {
-            $upload_error = $this->upload->display_errors();
-            print_r($upload_error);
+            $upload_error = strip_tags($this->upload->display_errors());
+            $this->session->set_flashdata('error', $upload_error !== '' ? $upload_error : 'Erro ao enviar logo. Utilize PNG, JPG, JPEG, BMP ou WebP.');
+            redirect(site_url('mapos/emitente'));
             exit();
         } else {
-            $file_info = [$this->upload->data()];
+            $file_info = $this->upload->data();
+            $imgInfo = @getimagesize($file_info['full_path']);
+            if (! $imgInfo || empty($imgInfo[0]) || empty($imgInfo[1])) {
+                @unlink($file_info['full_path']);
+                $this->session->set_flashdata('error', 'Arquivo enviado não é uma imagem válida.');
+                redirect(site_url('mapos/emitente'));
+                exit();
+            }
 
-            return $file_info[0]['file_name'];
+            return $file_info['file_name'];
         }
     }
 
@@ -568,22 +577,31 @@ class Mapos extends MY_Controller {
 
         $this->upload_config = [
             'upload_path' => $image_upload_folder,
-            'allowed_types' => 'png|jpg|jpeg|bmp',
+            'allowed_types' => 'png|jpg|jpeg|bmp|webp',
             'max_size' => 2048,
             'remove_space' => true,
             'encrypt_name' => true,
+            'detect_mime' => true,
         ];
 
         $this->upload->initialize($this->upload_config);
 
         if (!$this->upload->do_upload()) {
-            $upload_error = $this->upload->display_errors();
-            print_r($upload_error);
+            $upload_error = strip_tags($this->upload->display_errors());
+            $this->session->set_flashdata('error', $upload_error !== '' ? $upload_error : 'Erro ao enviar foto. Utilize PNG, JPG, JPEG, BMP ou WebP.');
+            redirect(site_url('mapos/minhaConta'));
             exit();
         } else {
-            $file_info = [$this->upload->data()];
+            $file_info = $this->upload->data();
+            $imgInfo = @getimagesize($file_info['full_path']);
+            if (! $imgInfo || empty($imgInfo[0]) || empty($imgInfo[1])) {
+                @unlink($file_info['full_path']);
+                $this->session->set_flashdata('error', 'Arquivo enviado não é uma imagem válida.');
+                redirect(site_url('mapos/minhaConta'));
+                exit();
+            }
 
-            return $file_info[0]['file_name'];
+            return $file_info['file_name'];
         }
     }
 
@@ -1820,8 +1838,12 @@ class Mapos extends MY_Controller {
         $env_file = file_get_contents($env_file_path);
 
         foreach ($data as $constante => $valor) {
+            if (! preg_match('/^[A-Z0-9_]+$/', (string) $constante)) {
+                continue;
+            }
+            $valor = str_replace(["\r", "\n", "\0"], '', (string) $valor);
             if ($constante == 'API_JWT_KEY' && $valor == 'sim') {
-                $base64 = base64_encode(openssl_random_pseudo_bytes(32));
+                $base64 = base64_encode(random_bytes(32));
                 $valor = '"' . $base64 . '"';
                 $env_file = str_replace("$constante=" . '"' . $_ENV[$constante] . '"', "$constante={$valor}", $env_file);
             } else {

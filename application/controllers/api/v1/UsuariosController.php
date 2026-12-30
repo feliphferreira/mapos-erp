@@ -43,7 +43,7 @@ class UsuariosController extends REST_Controller
                 $this->response([
                     'status' => true,
                     'message' => 'Lista de Usuários',
-                    'result' => $usuarios,
+                    'result' => $this->sanitizarUsuarioSaida($usuarios),
                 ], REST_Controller::HTTP_OK);
             }
         }
@@ -52,7 +52,7 @@ class UsuariosController extends REST_Controller
             $this->response([
                 'status' => true,
                 'message' => 'Detalhes do usuário',
-                'result' => $this->usuarios_model->getById($id),
+                'result' => $this->sanitizarUsuarioSaida($this->usuarios_model->getById($id)),
             ], REST_Controller::HTTP_OK);
         }
 
@@ -111,7 +111,7 @@ class UsuariosController extends REST_Controller
             $this->response([
                 'status' => true,
                 'message' => 'Usuário adicionado com sucesso!',
-                'result' => $data,
+                'result' => $this->sanitizarUsuarioSaida($data),
             ], REST_Controller::HTTP_OK);
         }
     }
@@ -127,36 +127,42 @@ class UsuariosController extends REST_Controller
             ], REST_Controller::HTTP_BAD_REQUEST);
         }
 
-        if ($this->logged_user()->usuario->idUsuarios != $id) {
-            if (! $this->permission->checkPermission($this->logged_user()->level, 'cUsuario')) {
-                $this->response([
-                    'status' => false,
-                    'message' => 'Você não está autorizado a Editar Usuários!',
-                ], REST_Controller::HTTP_UNAUTHORIZED);
-            }
+        $logged = $this->logged_user();
+        $podeGerenciarUsuarios = $this->permission->checkPermission($logged->level, 'cUsuario');
+
+        if ((int) $logged->usuario->idUsuarios !== (int) $id && ! $podeGerenciarUsuarios) {
+            $this->response([
+                'status' => false,
+                'message' => 'Você não está autorizado a Editar Usuários!',
+            ], REST_Controller::HTTP_UNAUTHORIZED);
         }
 
-        if (! $this->put(['nome'], true) ||
-            ! $this->put(['rg'], true) ||
-            ! $this->put(['cpf'], true) ||
-            ! $this->put(['cep'], true) ||
-            ! $this->put(['rua'], true) ||
-            ! $this->put(['numero'], true) ||
-            ! $this->put(['bairro'], true) ||
-            ! $this->put(['cidade'], true) ||
-            ! $this->put(['estado'], true) ||
-            ! $this->put(['email'], true) ||
-            ! $this->put(['telefone'], true) ||
-            ! $this->put(['situacao'], true) ||
-            ! $this->put(['permissoes_id'], true)
-        ) {
+        $camposObrigatoriosOk = $this->put(['nome'], true)
+            && $this->put(['rg'], true)
+            && $this->put(['cpf'], true)
+            && $this->put(['cep'], true)
+            && $this->put(['rua'], true)
+            && $this->put(['numero'], true)
+            && $this->put(['bairro'], true)
+            && $this->put(['cidade'], true)
+            && $this->put(['estado'], true)
+            && $this->put(['email'], true)
+            && $this->put(['telefone'], true);
+
+        if ($podeGerenciarUsuarios) {
+            $camposObrigatoriosOk = $camposObrigatoriosOk
+                && $this->put(['situacao'], true)
+                && $this->put(['permissoes_id'], true);
+        }
+
+        if (! $camposObrigatoriosOk) {
             $this->response([
                 'status' => false,
                 'message' => 'Preencha todos campos',
             ], REST_Controller::HTTP_BAD_REQUEST);
         }
 
-        if ($id == 1 && $this->put('situacao', true) == 0) {
+        if ($podeGerenciarUsuarios && (int) $id === 1 && (int) $this->put('situacao', true) === 0) {
             $this->response([
                 'status' => false,
                 'message' => 'error', 'O usuário super admin não pode ser desativado!',
@@ -176,10 +182,14 @@ class UsuariosController extends REST_Controller
             'email' => $this->put('email', true),
             'telefone' => $this->put('telefone', true),
             'celular' => $this->put('celular', true),
-            'dataExpiracao' => $this->put('dataExpiracao', true),
-            'situacao' => $this->put('situacao', true),
-            'permissoes_id' => $this->put('permissoes_id', true),
         ];
+
+        // Somente quem possui cUsuario pode alterar nível de permissão, situação ou expiração (previne escalação de privilégio)
+        if ($podeGerenciarUsuarios) {
+            $data['dataExpiracao'] = $this->put('dataExpiracao', true);
+            $data['situacao'] = $this->put('situacao', true);
+            $data['permissoes_id'] = $this->put('permissoes_id', true);
+        }
 
         $alterouSenha = false;
         if ($this->put('senha', true)) {
@@ -191,7 +201,7 @@ class UsuariosController extends REST_Controller
         $this->Mapos_model->ensureSessaoVersaoColumn();
 
         if ($this->usuarios_model->edit('usuarios', $data, 'idUsuarios', $id)) {
-            if ($alterouSenha || (int) $this->put('situacao', true) === 0) {
+            if ($alterouSenha || ($podeGerenciarUsuarios && (int) $this->put('situacao', true) === 0)) {
                 $this->db->set('token_versao', 'COALESCE(token_versao, 0) + 1', false)
                     ->set('sessao_versao', 'COALESCE(sessao_versao, 0) + 1', false)
                     ->where('idUsuarios', (int) $id)
@@ -203,7 +213,7 @@ class UsuariosController extends REST_Controller
             $this->response([
                 'status' => true,
                 'message' => 'Usuário editado com sucesso!',
-                'result' => $this->usuarios_model->getById($id),
+                'result' => $this->sanitizarUsuarioSaida($this->usuarios_model->getById($id)),
             ], REST_Controller::HTTP_OK);
         }
 
@@ -304,6 +314,7 @@ class UsuariosController extends REST_Controller
                 'uid' => $user->idUsuarios,
                 'email' => $user->email,
                 'permissao' => $user->permissoes_id,
+                'role' => 'user',
                 'tv' => (int) ($user->token_versao ?? 0),
             ];
             if ($familia !== null) {
@@ -372,6 +383,7 @@ class UsuariosController extends REST_Controller
             'uid' => $user->idUsuarios,
             'email' => $user->email,
             'permissao' => $user->permissoes_id,
+            'role' => 'user',
             'tv' => (int) ($user->token_versao ?? 0),
             'sid' => (string) $giro['familia'],
         ];
@@ -428,6 +440,7 @@ class UsuariosController extends REST_Controller
                 'uid' => $user->idUsuarios,
                 'email' => $user->email,
                 'permissao' => $user->permissoes_id,
+                'role' => 'user',
                 'tv' => (int) ($user->token_versao ?? 0),
             ];
 
@@ -464,6 +477,21 @@ class UsuariosController extends REST_Controller
             'message' => 'Dados do Usuário!',
             'result' => $usuarioLogado,
         ], REST_Controller::HTTP_OK);
+    }
+
+    private function sanitizarUsuarioSaida($dados)
+    {
+        if (is_array($dados)) {
+            foreach ($dados as $k => $item) {
+                $dados[$k] = $this->sanitizarUsuarioSaida($item);
+            }
+            return $dados;
+        }
+        if (is_object($dados)) {
+            unset($dados->senha, $dados->totp_secreto);
+            return $dados;
+        }
+        return $dados;
     }
 
     private function decodificarPermissoes($permissaoId)

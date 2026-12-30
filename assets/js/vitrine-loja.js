@@ -641,8 +641,10 @@
                 x.classList.toggle('is-active', active);
                 x.setAttribute('aria-selected', active ? 'true' : 'false');
             });
-            if (pill.scrollIntoView) {
-                try { pill.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }); } catch (e) {}
+            var track = pill.closest ? pill.closest('.vit-card-vars-track') : null;
+            if (track && typeof track.scrollTo === 'function') {
+                var targetLeft = pill.offsetLeft - Math.max(0, (track.clientWidth - pill.offsetWidth) / 2);
+                try { track.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' }); } catch (e) { track.scrollLeft = Math.max(0, targetLeft); }
             }
 
             var preco = parseFloat(pill.getAttribute('data-preco') || '0');

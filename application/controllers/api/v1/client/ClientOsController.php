@@ -76,18 +76,20 @@ class ClientOsController extends REST_Controller
             ], REST_Controller::HTTP_OK);
         }
         
-        $data['pix_key'] = $this->db->where('config', 'pix_key')->get('configuracoes')->row_object()->valor;
-        $data['result'] = $this->os_model->getById($this->uri->segment(5));
-        if (empty($data['result'])) {
+        $id = (int) ($id ?: $this->uri->segment(5));
+        $os = $this->os_model->getById($id);
+        if (empty($os) || (int) ($os->clientes_id ?? 0) !== (int) $clientLogged->usuario->idClientes) {
             $this->response([
                 'status' => false,
-                'message' => 'Ordem de serviço encontrada'
+                'message' => 'Ordem de serviço não encontrada.',
             ], REST_Controller::HTTP_NOT_FOUND);
+            return;
         }
-        $os = $this->os_model->getById($this->uri->segment(5));
-        $produtos = $this->os_model->getProdutos($this->uri->segment(5));
-        $servicos = $this->os_model->getServicos($this->uri->segment(5));
-        $anexos = $this->os_model->getAnexos($this->uri->segment(5));
+        $pixRow = $this->db->where('config', 'pix_key')->get('configuracoes')->row_object();
+        $data['pix_key'] = $pixRow ? (string) $pixRow->valor : '';
+        $produtos = $this->os_model->getProdutos($id);
+        $servicos = $this->os_model->getServicos($id);
+        $anexos = $this->os_model->getAnexos($id);
         $emitente = $this->mapos_model->getEmitente();
         $qrCode = $this->os_model->getQrCode(
             $id,
@@ -133,10 +135,7 @@ class ClientOsController extends REST_Controller
     public function os_post()
     {
         header('Content-Type: application/json');
-        header('Access-Control-Allow-Origin: *');
-        header('Access-Control-Allow-Methods: POST');
-        header('Access-Control-Allow-Headers: Content-Type, Authorization');
-        
+
         $_POST = (array) json_decode(file_get_contents('php://input'), true);
 
         $clientLogged = $this->logged_client();

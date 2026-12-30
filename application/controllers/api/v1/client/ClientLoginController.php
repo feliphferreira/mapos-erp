@@ -21,36 +21,39 @@ class ClientLoginController extends REST_Controller
     public function login_post()
     {
         header('Content-Type: application/json');
-        header('Access-Control-Allow-Origin: *');
-        header('Access-Control-Allow-Methods: POST');
-        header('Access-Control-Allow-Headers: Content-Type, Authorization');
-        
+
         $_POST = (array) json_decode(file_get_contents('php://input'), true);
-        $email = $this->input->post('email', true);
-        $password = $this->input->post('password', true);
+        $email = trim((string) $this->input->post('email', true));
+        $password = (string) $this->input->post('password', true);
+        $ip = (string) $this->input->ip_address();
+
+        $this->load->library('Limite_login');
+        if ($this->limite_login->bloqueado('cliente_api', $email, $ip)) {
+            $this->response([
+                'status' => false,
+                'message' => Limite_login::MENSAGEM,
+            ], REST_Controller::HTTP_TOO_MANY_REQUESTS);
+            return;
+        }
 
         $cliente = $this->check_credentials($email);
 
-        if (!$cliente) {
+        if (! $cliente || ! password_verify($password, (string) $cliente->senha)) {
+            $this->limite_login->registrarFalha('cliente_api', $email, $ip);
             $this->response([
-                'result' => false,
-                 'message' => 'Usuário não encontrado.'
-                ], REST_Controller::HTTP_UNAUTHORIZED);
+                'status' => false,
+                'message' => 'Os dados de acesso estão incorretos.',
+            ], REST_Controller::HTTP_UNAUTHORIZED);
             return;
         }
 
-        if (!password_verify($password, $cliente->senha)) {
-            $this->response([
-                'status' => false,
-                'message' => 'Os dados de acesso estão incorretos.'
-                ], REST_Controller::HTTP_UNAUTHORIZED);
-            return;
-        }
+        $this->limite_login->registrarSucesso('cliente_api', $email);
 
         $tokenData = [
             'uid' => $cliente->idClientes,
             'nome' => $cliente->nomeCliente,
             'email' => $cliente->email,
+            'role' => 'client',
         ];
 
         $result = [

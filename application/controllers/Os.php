@@ -1783,11 +1783,30 @@ class Os extends MY_Controller
 
     public function anexar()
     {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->output->set_status_header(403)->set_content_type('application/json', 'utf-8');
+            echo json_encode(['result' => false, 'mensagem' => 'Você não tem permissão para editar O.S.']);
+            return;
+        }
+
+        $idOsServico = (int) $this->input->post('idOsServico');
+        if ($idOsServico <= 0 || $this->db->where('idOs', $idOsServico)->count_all_results('os') <= 0) {
+            $this->output->set_status_header(404)->set_content_type('application/json', 'utf-8');
+            echo json_encode(['result' => false, 'mensagem' => 'Ordem de serviço inválida ou não encontrada.']);
+            return;
+        }
+
+        if (empty($_FILES['userfile']) || ! is_array($_FILES['userfile'])) {
+            $this->output->set_status_header(400)->set_content_type('application/json', 'utf-8');
+            echo json_encode(['result' => false, 'mensagem' => 'Nenhum arquivo enviado.']);
+            return;
+        }
+
         $this->load->library('upload');
         $this->load->library('image_lib');
 
         $anexosRel = multilojas_asset_rel_dir('anexos');
-        $directory = FCPATH . str_replace('/', DIRECTORY_SEPARATOR, $anexosRel) . DIRECTORY_SEPARATOR . date('m-Y') . DIRECTORY_SEPARATOR . 'OS-' . $this->input->post('idOsServico');
+        $directory = FCPATH . str_replace('/', DIRECTORY_SEPARATOR, $anexosRel) . DIRECTORY_SEPARATOR . date('m-Y') . DIRECTORY_SEPARATOR . 'OS-' . $idOsServico;
 
         // If it exist, check if it's a directory
         if (! is_dir($directory . DIRECTORY_SEPARATOR . 'thumbs')) {
@@ -1803,7 +1822,8 @@ class Os extends MY_Controller
         $upload_conf = [
             'upload_path' => $directory,
             'allowed_types' => 'jpg|png|gif|jpeg|JPG|PNG|GIF|JPEG|pdf|PDF|cdr|CDR|docx|DOCX|txt', // formatos permitidos para anexos de os
-            'max_size' => 0,
+            'max_size' => 15360,
+            'detect_mime' => true,
         ];
 
         $this->upload->initialize($upload_conf);
@@ -1820,6 +1840,7 @@ class Os extends MY_Controller
 
         $error = [];
         $success = [];
+        $extPermitidas = ['jpg', 'png', 'gif', 'jpeg', 'pdf', 'cdr', 'docx', 'txt'];
 
         foreach ($_FILES as $field_name => $file) {
             if (! $this->upload->do_upload($field_name)) {
@@ -1827,8 +1848,15 @@ class Os extends MY_Controller
             } else {
                 $upload_data = $this->upload->data();
 
-                // Gera um nome de arquivo aleatório mantendo a extensão original
-                $new_file_name = uniqid() . '.' . pathinfo($upload_data['file_name'], PATHINFO_EXTENSION);
+                $ext = strtolower((string) pathinfo($upload_data['file_name'], PATHINFO_EXTENSION));
+                if (! in_array($ext, $extPermitidas, true)) {
+                    @unlink($upload_data['full_path']);
+                    $error['upload'][] = 'Extensão de arquivo não permitida.';
+                    continue;
+                }
+
+                // Gera um nome de arquivo aleatório seguro mantendo a extensão validada
+                $new_file_name = bin2hex(random_bytes(8)) . '.' . $ext;
                 $new_file_path = $upload_data['file_path'] . $new_file_name;
 
                 rename($upload_data['full_path'], $new_file_path);
@@ -1848,7 +1876,7 @@ class Os extends MY_Controller
                     } else {
                         $success[] = $upload_data;
                         $this->load->model('Os_model');
-                        $result = $this->Os_model->anexar($this->input->post('idOsServico'), $new_file_name, base_url($anexosRel . '/' . date('m-Y') . '/OS-' . $this->input->post('idOsServico')), 'thumb_' . $new_file_name, $directory);
+                        $result = $this->Os_model->anexar($idOsServico, $new_file_name, base_url($anexosRel . '/' . date('m-Y') . '/OS-' . $idOsServico), 'thumb_' . $new_file_name, $directory);
                         if (! $result) {
                             $error['db'][] = 'Erro ao inserir no banco de dados.';
                         }
@@ -1858,7 +1886,7 @@ class Os extends MY_Controller
 
                     $this->load->model('Os_model');
 
-                    $result = $this->Os_model->anexar($this->input->post('idOsServico'), $new_file_name, base_url($anexosRel . '/' . date('m-Y') . '/OS-' . $this->input->post('idOsServico')), '', $directory);
+                    $result = $this->Os_model->anexar($idOsServico, $new_file_name, base_url($anexosRel . '/' . date('m-Y') . '/OS-' . $idOsServico), '', $directory);
                     if (! $result) {
                         $error['db'][] = 'Erro ao inserir no banco de dados.';
                     }
@@ -1869,7 +1897,7 @@ class Os extends MY_Controller
         if (count($error) > 0) {
             echo json_encode(['result' => false, 'mensagem' => 'Ocorreu um erro ao processar os arquivos.', 'errors' => $error]);
         } else {
-            log_info('Adicionou anexo(s) a uma OS. ID (OS): ' . $this->input->post('idOsServico'));
+            log_info('Adicionou anexo(s) a uma OS. ID (OS): ' . $idOsServico);
             echo json_encode(['result' => true, 'mensagem' => 'Arquivo(s) anexado(s) com sucesso.']);
         }
     }
@@ -1883,18 +1911,31 @@ class Os extends MY_Controller
         if ($id == null || ! is_numeric($id)) {
             echo json_encode(['result' => false, 'mensagem' => 'Erro ao tentar excluir anexo.']);
         } else {
+            $id = (int) $id;
             $this->db->where('idAnexos', $id);
             $file = $this->db->get('anexos', 1)->row();
-            $idOs = $this->input->post('idOs');
+            $idOs = (int) $this->input->post('idOs');
 
-            unlink($file->path . DIRECTORY_SEPARATOR . $file->anexo);
+            if (! $file || ($idOs > 0 && (int) ($file->os_id ?? 0) !== $idOs)) {
+                echo json_encode(['result' => false, 'mensagem' => 'Anexo não encontrado para esta O.S.']);
+                return;
+            }
 
-            if ($file->thumb != null) {
-                unlink($file->path . DIRECTORY_SEPARATOR . 'thumbs' . DIRECTORY_SEPARATOR . $file->thumb);
+            $baseAnexos = realpath(FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'anexos');
+            $targetFile = realpath($file->path . DIRECTORY_SEPARATOR . $file->anexo);
+            if ($baseAnexos && $targetFile && strpos($targetFile, $baseAnexos . DIRECTORY_SEPARATOR) === 0 && is_file($targetFile)) {
+                @unlink($targetFile);
+            }
+
+            if (! empty($file->thumb)) {
+                $targetThumb = realpath($file->path . DIRECTORY_SEPARATOR . 'thumbs' . DIRECTORY_SEPARATOR . $file->thumb);
+                if ($baseAnexos && $targetThumb && strpos($targetThumb, $baseAnexos . DIRECTORY_SEPARATOR) === 0 && is_file($targetThumb)) {
+                    @unlink($targetThumb);
+                }
             }
 
             if ($this->os_model->delete('anexos', 'idAnexos', $id) == true) {
-                log_info('Removeu anexo de uma OS. ID (OS): ' . $idOs);
+                log_info('Removeu anexo de uma OS. ID (OS): ' . (int) ($file->os_id ?? $idOs));
                 echo json_encode(['result' => true, 'mensagem' => 'Anexo excluído com sucesso.']);
             } else {
                 echo json_encode(['result' => false, 'mensagem' => 'Erro ao tentar excluir anexo.']);
@@ -1904,14 +1945,34 @@ class Os extends MY_Controller
 
     public function downloadanexo($id = null)
     {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
+            $this->session->set_flashdata('error', 'Você não tem permissão para visualizar O.S.');
+            redirect(base_url());
+            return;
+        }
         if ($id != null && is_numeric($id)) {
-            $this->db->where('idAnexos', $id);
+            $this->db->where('idAnexos', (int) $id);
             $file = $this->db->get('anexos', 1)->row();
 
+            if (! $file || empty($file->path) || empty($file->anexo)) {
+                $this->session->set_flashdata('error', 'Anexo não encontrado.');
+                redirect(site_url('os'));
+                return;
+            }
+
+            $baseAnexos = realpath(FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'anexos');
+            $realPath = realpath($file->path . DIRECTORY_SEPARATOR . $file->anexo);
+            if (! $baseAnexos || ! $realPath || strpos($realPath, $baseAnexos . DIRECTORY_SEPARATOR) !== 0 || ! is_file($realPath)) {
+                $this->session->set_flashdata('error', 'Arquivo de anexo inválido ou indisponível.');
+                redirect(site_url('os'));
+                return;
+            }
+
             $this->load->library('zip');
-            $path = $file->path;
-            $this->zip->read_file($path . '/' . $file->anexo);
+            $this->zip->read_file($realPath);
             $this->zip->download('file' . date('d-m-Y-H.i.s') . '.zip');
+        } else {
+            redirect(site_url('os'));
         }
     }
 

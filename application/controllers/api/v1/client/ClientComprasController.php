@@ -51,7 +51,19 @@ class ClientComprasController extends REST_Controller
             ], REST_Controller::HTTP_OK);
         }
 
-        $pixKey = $this->CI->db->get_where('configuracoes', ['config' => 'pix_key'])->row_object()->valor;
+        $idVendas = (int) ($idVendas ?: $this->uri->segment(5));
+        $this->load->model('vendas_model');
+        $result = $this->vendas_model->getById($idVendas);
+        if (empty($result) || (int) ($result->clientes_id ?? 0) !== (int) $clientLogged->usuario->idClientes) {
+            $this->response([
+                'status' => false,
+                'message' => 'Compra não encontrada.',
+            ], REST_Controller::HTTP_NOT_FOUND);
+            return;
+        }
+
+        $pixRow = $this->CI->db->get_where('configuracoes', ['config' => 'pix_key'])->row_object();
+        $pixKey = $pixRow ? (string) $pixRow->valor : '';
         $emitente = $this->mapos_model->getEmitente();
         $qrCode = $this->os_model->getQrCode(
             $idVendas,
@@ -59,16 +71,7 @@ class ClientComprasController extends REST_Controller
             $emitente
         );
         $chaveFormatada = $this->format->formatarChave($pixKey);
-        
-        $this->load->model('vendas_model');
-        $result = $this->vendas_model->getById($this->uri->segment(5));
-        if (empty($result)) {
-            $this->response([
-                'status' => false,
-                'message' => 'Compra Não encontrada'
-            ], REST_Controller::HTTP_NOT_FOUND);
-        }
-        $produtos = $this->vendas_model->getProdutos($this->uri->segment(5));
+        $produtos = $this->vendas_model->getProdutos($idVendas);
         unset(
             $result->senha,
             $result->email,

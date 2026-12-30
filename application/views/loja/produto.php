@@ -108,8 +108,7 @@ $detailPayload = json_encode([
                                 class="vit-var-pill <?= $vIdx === 0 ? 'is-active' : '' ?>"
                                 data-var-id="<?= (int) $v['id'] ?>"
                                 data-var-nome="<?= htmlspecialchars($v['nome'], ENT_QUOTES, 'UTF-8') ?>"
-                                data-controla-estoque="<?= $vCtrl ?>"
-                                data-estoque="<?= $vEst ?>"
+                                <?= $mostrarEstoqueCfg ? 'data-controla-estoque="' . $vCtrl . '" data-estoque="' . $vEst . '"' : '' ?>
                                 data-img="<?= htmlspecialchars((string) ($v['imagem_url'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                 <?= $mostrarPrecoCfg ? 'data-preco="' . number_format($vP, 2, '.', '') . '"' : '' ?>>
                                 <?= htmlspecialchars($v['nome'], ENT_QUOTES, 'UTF-8') ?>

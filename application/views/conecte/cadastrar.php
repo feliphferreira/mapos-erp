@@ -292,6 +292,7 @@
 
                 <div class="form-actions" style="background-color:transparent;border:none;padding: 10px;margin-bottom: 0">
                     <div class="span12">
+                        <p style="margin:0 0 10px; text-align:center; font-size:12px; color:#64748b; line-height:1.4;">Seus dados são utilizados exclusivamente para atendimento, garantias e acompanhamento de suas ordens de serviço e compras (LGPD).</p>
                         <div class="span6 offset3" style="display:flex;justify-content: center">
                             <button type="submit" class="button btn btn-success btn-large"><span class="button__icon"><i class='bx bx-user-plus'></i></span><span class="button__text2">Cadastrar</span></button>
                         </div>

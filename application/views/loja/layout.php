@@ -216,6 +216,7 @@ $menuIsActive = static function (array $m) use ($curContentView, $curFiltroTipo,
                 <input type="text" id="vitBagNome" placeholder="Seu nome" style="width:100%; height:36px; border-radius:8px; border:1px solid var(--vit-border); background:var(--vit-bg); color:var(--vit-text); padding:0 10px;">
                 <input type="text" id="vitBagWhats" placeholder="Seu WhatsApp" style="width:100%; height:36px; border-radius:8px; border:1px solid var(--vit-border); background:var(--vit-bg); color:var(--vit-text); padding:0 10px;">
                 <input type="text" id="vitBagObs" placeholder="Observação ou modelo do aparelho" style="width:100%; height:36px; border-radius:8px; border:1px solid var(--vit-border); background:var(--vit-bg); color:var(--vit-text); padding:0 10px;">
+                <p class="vit-lgpd-note" style="margin:2px 0 0; font-size:11.5px; line-height:1.35; color:var(--vit-muted); text-align:center;">Seus dados são usados apenas para atendimento deste pedido pelo WhatsApp (LGPD).</p>
                 <button type="button" class="vit-btn-whats" id="vitBagSendBtn" style="width:100%; height:44px; font-size:14.5px;">
                     <i class="bx bxl-whatsapp"></i> <?= $mostrarPrecoCfg ? 'Finalizar Pedido no WhatsApp' : 'Solicitar Orçamento no WhatsApp' ?>
                 </button>

@@ -1,11 +1,29 @@
-<FilesMatch "^\.">
-    Order allow,deny
-    Deny from all
-</FilesMatch>
+Options -Indexes
+
+<IfModule mod_authz_core.c>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+    <FilesMatch "(?i)(\.(env|sql|log|bak|old|ini|sh|yml|yaml)|composer\.(json|lock)|\.multilojas\.json|\.ota-cleanup\.json)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    <FilesMatch "^\.">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+    <FilesMatch "(?i)(\.(env|sql|log|bak|old|ini|sh|yml|yaml)|composer\.(json|lock)|\.multilojas\.json|\.ota-cleanup\.json)$">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule (^|/)\.(?!well-known/) - [F,L]
+    RewriteRule (?i)\.(env|sql|log|bak|old|ini|sh|yml|yaml)$ - [F,L]
+    RewriteRule (?i)(^|/)composer\.(json|lock)$ - [F,L]
     RewriteCond %{HTTP:Authorization} ^(.+)$
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 

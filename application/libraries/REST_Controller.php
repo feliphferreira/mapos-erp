@@ -2227,6 +2227,23 @@ abstract class REST_Controller extends CI_Controller
             ], self::HTTP_FORBIDDEN);
         }
 
+        if (empty($decodedToken->data) || ! is_object($decodedToken->data)) {
+            $this->response([
+                'status' => false,
+                'message' => 'Token inválido!',
+            ], self::HTTP_FORBIDDEN);
+        }
+
+        // Impede confusão de papéis (token de cliente nunca acessa rotas de equipe/admin)
+        if ((isset($decodedToken->data->role) && (string) $decodedToken->data->role === 'client')
+            || ! isset($decodedToken->data->permissao)
+        ) {
+            $this->response([
+                'status' => false,
+                'message' => 'Token não autorizado para esta área.',
+            ], self::HTTP_FORBIDDEN);
+        }
+
         $uid = (int) ($decodedToken->data->uid ?? 0);
         if ($uid <= 0) {
             $this->response([
@@ -2266,7 +2283,7 @@ abstract class REST_Controller extends CI_Controller
 
         $this->user = $decodedToken;
         $this->user->usuario = $usuario;
-        $this->user->level = $decodedToken->data->permissao;
+        $this->user->level = (int) $usuario->permissoes_id;
 
         return $this->user;
     }
@@ -2277,31 +2294,70 @@ abstract class REST_Controller extends CI_Controller
 
         $this->CI = &get_instance();
         $this->CI->load->config('jwt');
-        $token_header = $this->config->item('token_header');
 
-        if (! isset($_SERVER["HTTP_AUTHORIZATION"])) {
+        $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+        if ($authHeader === '' && is_array($headers)) {
+            foreach ($headers as $k => $v) {
+                if (strtolower((string) $k) === 'authorization') {
+                    $authHeader = (string) $v;
+                    break;
+                }
+            }
+        }
+
+        if ($authHeader === '' || ! preg_match('/^Bearer\s+(\S+)$/i', trim($authHeader), $m)) {
             $this->response([
                 'status' => false,
                 'message' => 'Faça login para acessar a API.',
             ], REST_Controller::HTTP_UNAUTHORIZED);
-            $this->response(['Authentication failed'], REST_Controller::HTTP_OK);
         }
 
         $this->load->library('Authorization_Token');
-        $token = explode(' ', $_SERVER["HTTP_AUTHORIZATION"]);
-        $decodedToken = (object) $this->authorization_token->validateToken($token[1], $reGenToken);
+        $decodedToken = (object) $this->authorization_token->validateToken($m[1], $reGenToken);
 
-        if (! $reGenToken && ! $decodedToken->status) {
+        if (! $reGenToken && empty($decodedToken->status)) {
             $this->response([
                 'status' => false,
                 'message' => 'Faça o login novamente!',
             ], self::HTTP_FORBIDDEN);
         }
 
+        if (empty($decodedToken->data) || ! is_object($decodedToken->data)) {
+            $this->response([
+                'status' => false,
+                'message' => 'Token inválido!',
+            ], self::HTTP_FORBIDDEN);
+        }
+
+        // Impede confusão de papéis (exige token emitido para cliente)
+        if ((string) ($decodedToken->data->role ?? '') !== 'client' || isset($decodedToken->data->permissao)) {
+            $this->response([
+                'status' => false,
+                'message' => 'Token não autorizado para a área do cliente.',
+            ], self::HTTP_FORBIDDEN);
+        }
+
+        $uid = (int) ($decodedToken->data->uid ?? 0);
+        if ($uid <= 0) {
+            $this->response([
+                'status' => false,
+                'message' => 'Token inválido!',
+            ], self::HTTP_FORBIDDEN);
+        }
+
         $this->load->model('Clientes_model');
+        $cliente = $this->Clientes_model->getById($uid);
+        if (! $cliente) {
+            $this->response([
+                'status' => false,
+                'message' => 'Cliente não encontrado.',
+            ], self::HTTP_UNAUTHORIZED);
+        }
+        unset($cliente->senha);
+
         $this->client = $decodedToken;
-        $this->client->usuario = $this->Clientes_model->getById($decodedToken->data->uid);
-        
+        $this->client->usuario = $cliente;
+
         return $this->client;
     }
 

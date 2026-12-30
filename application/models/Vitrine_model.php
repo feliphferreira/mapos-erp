@@ -976,8 +976,11 @@ class Vitrine_model extends CI_Model
         }
 
         $info = @getimagesizefromstring($binary);
-        if (! $info || empty($info[0]) || empty($info[1])) {
-            return ['ok' => false, 'erro' => 'O arquivo enviado não é uma imagem válida.'];
+        $allowedImgTypes = defined('IMAGETYPE_WEBP')
+            ? [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP]
+            : [IMAGETYPE_PNG, IMAGETYPE_JPEG];
+        if (! $info || empty($info[0]) || empty($info[1]) || ! in_array((int) ($info[2] ?? 0), $allowedImgTypes, true)) {
+            return ['ok' => false, 'erro' => 'O arquivo enviado não é uma imagem válida (use PNG, JPEG ou WebP).'];
         }
 
         $subDir = $pastaTipo === 'vitrine' ? 'vitrine' : 'produtos';
@@ -1025,8 +1028,15 @@ class Vitrine_model extends CI_Model
             }
         }
 
-        // Fallback direto se GD não disponível
-        $ext = strtolower($m[1]) === 'png' ? 'png' : (strtolower($m[1]) === 'webp' ? 'webp' : 'jpg');
+        // Fallback direto se GD não disponível (extensão derivada do tipo real detectado)
+        $extMap = [
+            IMAGETYPE_PNG => 'png',
+            IMAGETYPE_JPEG => 'jpg',
+        ];
+        if (defined('IMAGETYPE_WEBP')) {
+            $extMap[IMAGETYPE_WEBP] = 'webp';
+        }
+        $ext = $extMap[(int) ($info[2] ?? 0)] ?? 'jpg';
         $fileName = $baseName . '.' . $ext;
         if (@file_put_contents($absDir . '/' . $fileName, $binary) === false) {
             return ['ok' => false, 'erro' => 'Sem permissão de escrita em ' . $relDir . '.'];
