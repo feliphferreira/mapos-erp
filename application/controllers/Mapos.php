@@ -2959,4 +2959,23 @@ class Mapos extends MY_Controller {
                 'MAPOS_TOKEN' => $this->security->get_csrf_hash(),
             ], JSON_UNESCAPED_UNICODE));
     }
+
+    public function resumoNotificacoes()
+    {
+        if (! $this->session->userdata('logado')) {
+            return $this->output
+                ->set_status_header(401)
+                ->set_content_type('application/json', 'utf-8')
+                ->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0')
+                ->set_output(json_encode(['ok' => false, 'modulos' => []], JSON_UNESCAPED_UNICODE));
+        }
+
+        $this->load->library('notificacoes_lib');
+        $resumo = $this->notificacoes_lib->obterResumoUsuario();
+
+        return $this->output
+            ->set_content_type('application/json', 'utf-8')
+            ->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0')
+            ->set_output(json_encode($resumo, JSON_UNESCAPED_UNICODE));
+    }
 }

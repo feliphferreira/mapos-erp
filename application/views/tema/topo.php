@@ -60,6 +60,9 @@ $appTitle = ! empty($configuration['app_name']) ? (string) $configuration['app_n
   <link rel="stylesheet" href="<?= base_url(); ?>assets/css/mapos-pill-tabs.css?v=<?= @filemtime(FCPATH . 'assets/css/mapos-pill-tabs.css') ?: '1'; ?>" />
   <link rel="stylesheet" href="<?= base_url(); ?>assets/css/mapos-ui-standard.css?v=<?= @filemtime(FCPATH . 'assets/css/mapos-ui-standard.css') ?: '1'; ?>" />
   <link rel="stylesheet" href="<?= base_url(); ?>assets/css/mapos-scroll-hint.css?v=<?= @filemtime(FCPATH . 'assets/css/mapos-scroll-hint.css') ?: '1'; ?>" />
+  <?php if (! $isPdvPage) : ?>
+    <link rel="stylesheet" href="<?= base_url(); ?>assets/css/mapos-notif-hub.css?v=<?= @filemtime(FCPATH . 'assets/css/mapos-notif-hub.css') ?: '1'; ?>" />
+  <?php endif; ?>
   <link href='https://fonts.googleapis.com/css?family=Open+Sans:400,700,800' rel='stylesheet' type='text/css'>
   <link href='https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;500;700&display=swap' rel='stylesheet' type='text/css'>
   <link href='https://unpkg.com/boxicons@2.1.1/css/boxicons.min.css' rel='stylesheet'>
@@ -462,6 +465,9 @@ $appTitle = ! empty($configuration['app_name']) ? (string) $configuration['app_n
         var $openNav = jQuery('#user-nav .dropdown.open');
         if ($openNav.length > 0) {
           $openNav.removeClass('open');
+          return;
+        }
+        if (window.MaposNotifHub && window.MaposNotifHub.handleEscape && window.MaposNotifHub.handleEscape()) {
           return;
         }
         if (jQuery('.modal.in, .swal2-container:visible, .fat-cli-dropdown.open, .mapos-dots-menu.open, .prod-dots-menu.open, .vendas-dots-menu.open, .pos-dots-menu.open').length > 0) {

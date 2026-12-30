@@ -2,7 +2,7 @@
 
 Sistema completo de gestão para assistências técnicas, lojas e prestadores de serviço — baseado no CodeIgniter 3 + PHP 8.3, com evolução contínua mantida por **Felipe Ferreira** (`feliphferreira/mapos-erp`).
 
-> **Versão atual:** `v5.0.0`  
+> **Versão atual:** `v5.0.1`  
 > **Compatibilidade:** PHP 8.3 • MySQL 8+ / MariaDB 10.6+
 
 ---
@@ -12,6 +12,9 @@ Sistema completo de gestão para assistências técnicas, lojas e prestadores de
 - **Frente de Caixa (PDV)** ágil em tela única com leitura de código de barras por câmera, atalhos de teclado, carrinho responsivo e faturamento integrado.
 - **Ordens de Serviço (O.S.) e Checklists** com histórico de status, padrão de desbloqueio, fotos, laudo técnico, PDF e cálculo automático de custos/comissões.
 - **Vendas, Estoque e Variações de Produto** com baixa/estorno automático, controle de avarias/trocas e movimentações auditáveis.
+- **Raio-X de Produtos** com análise gerencial completa de vendas, faturamento, custo médio, margem e lucro real por item e período.
+- **Histórico de Produtos e Estoque** com linha do tempo auditável por produto reunindo entradas, saídas, O.S., vendas, devoluções, ajustes manuais e transferências entre filiais.
+- **Central de Notificações Flutuante ERP** no canto inferior direito com bolinhas animadas por assunto (**Agenda**, **Pós-Serviço**, **Financeiro**, **Ordens de Serviço**, **Estoque Crítico** e **Pedidos de Clientes**) e mini popup paginado com ações rápidas, respeitando permissões.
 - **Pedido de Compra & Conferência** com gestão de prioridades, pedidos de clientes, itens comprados e devoluções ao fornecedor.
 - **Agenda & Fluxos** com visão mensal e timeline diária responsiva, recorrências e sincronização ICS.
 - **Pós-Serviço** com acompanhamento de satisfação e avaliação no Google.
@@ -24,6 +27,22 @@ Sistema completo de gestão para assistências técnicas, lojas e prestadores de
   - Atualização em 1 clique preservando `.env`, `database.php`, `.multilojas.json`, mídias de usuário e `.htaccess`.
   - Fallback automático para download manual e envio via ZIP em lotes para hospedagens compartilhadas restritas.
   - Suporte a canais **Estável**, **Beta** e **Canary** (detalhes em [`docs/COMO_LANCAR_ATUALIZACAO.md`](docs/COMO_LANCAR_ATUALIZACAO.md)).
+
+---
+
+## Capturas de Tela do Sistema
+
+| Dashboard + Central de Notificações | Frente de Caixa (PDV) |
+| :---: | :---: |
+| ![Dashboard com Central de Notificações Flutuante](docs/screenshots/dashboard-notificacoes.png) | ![Frente de Caixa PDV](docs/screenshots/pdv.png) |
+
+| Raio-X de Produtos | Histórico de Estoque do Produto |
+| :---: | :---: |
+| ![Raio-X de Produtos](docs/screenshots/produto-raio-x.png) | ![Histórico de Estoque do Produto](docs/screenshots/produto-historico.png) |
+
+| Agenda & Fluxos | Configurações → Atualizações |
+| :---: | :---: |
+| ![Agenda e Fluxos](docs/screenshots/agenda.png) | ![Atualizações Online GitHub e Local ZIP](docs/screenshots/atualizacoes-github.png) |
 
 ---
 
