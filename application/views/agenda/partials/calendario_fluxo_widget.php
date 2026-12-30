@@ -22,6 +22,7 @@ if ($afSessionUid === '') {
 }
 $afBtnCount = ($podeEditarAgenda ? 2 : 0) + 1 + ($afContext === 'painel' ? 1 : 0);
 ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/mapos-time-picker.css?v=' . (@filemtime(FCPATH . 'assets/css/mapos-time-picker.css') ?: '1')); ?>" />
 <link rel="stylesheet" href="<?= base_url('assets/css/agenda-fluxos.css?v=' . (@filemtime(FCPATH . 'assets/css/agenda-fluxos.css') ?: '1')); ?>" />
 <script>if (typeof window.Swal === 'undefined') { document.write('<script src="<?= base_url('assets/js/sweetalert2.all.min.js'); ?>"><\/script>'); }</script>
 
@@ -303,16 +304,6 @@ $afBtnCount = ($podeEditarAgenda ? 2 : 0) + 1 + ($afContext === 'painel' ? 1 : 0
                     </div>
 
                     <div style="margin-top: 10px;">
-                        <div class="mapos-field-pair">
-                            <div>
-                                <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 3px;">Data Inicial *</label>
-                                <input type="date" id="afEvDataInicio" style="width: 100%; height: 32px; margin-bottom: 6px; box-sizing: border-box;" required />
-                            </div>
-                            <div>
-                                <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 3px;">Data Final *</label>
-                                <input type="date" id="afEvDataFim" style="width: 100%; height: 32px; margin-bottom: 6px; box-sizing: border-box;" required />
-                            </div>
-                        </div>
                         <label style="font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; margin-top: 4px;">
                             <input type="checkbox" id="afEvDiaInteiro" value="1" style="margin: 0;"> Dia inteiro
                         </label>
@@ -348,27 +339,13 @@ $afBtnCount = ($podeEditarAgenda ? 2 : 0) + 1 + ($afContext === 'painel' ? 1 : 0
                         <input type="text" id="afEvTitulo" placeholder="Ex.: Ônibus Linha 402 - Viação Alfa" style="width: 100%; height: 32px; box-sizing: border-box;" required />
                     </div>
 
-                    <div class="af-grid-3 mapos-field-triple" style="margin-top: 4px;" id="afEvHorasWrap">
-                        <div>
-                            <label style="font-size: 12px; font-weight: 700;" id="afEvLblHoraIni">Hora Chegada / Início</label>
-                            <input type="time" id="afEvHoraInicio" value="09:00" style="width: 100%; height: 32px; box-sizing: border-box;" />
-                        </div>
-                        <div>
-                            <label style="font-size: 12px; font-weight: 700;" id="afEvLblHoraFim">Hora Saída / Término</label>
-                            <input type="time" id="afEvHoraFim" value="11:00" style="width: 100%; height: 32px; box-sizing: border-box;" />
-                        </div>
-                        <div>
-                            <label style="font-size: 12px; font-weight: 700;">Duração</label>
-                            <input type="text" id="afEvDuracaoPreview" readonly value="2h 00min" style="width: 100%; height: 32px; background: #f1f5f9; font-weight: 700; box-sizing: border-box;" />
-                        </div>
-                    </div>
-
-                    <div class="af-dur-chips" id="afEvDurChips">
-                        <span class="af-dur-label">Duração rápida:</span>
-                        <button type="button" class="af-dur-chip" data-dur="30">30m</button>
-                        <button type="button" class="af-dur-chip" data-dur="60">1h</button>
-                        <button type="button" class="af-dur-chip" data-dur="90">1h30</button>
-                        <button type="button" class="af-dur-chip" data-dur="120">2h</button>
+                    <div id="afEvTimePickerMount" style="margin-top: 8px;"></div>
+                    <div class="mtp-hidden-inputs" aria-hidden="true">
+                        <input type="date" id="afEvDataInicio" required />
+                        <input type="date" id="afEvDataFim" required />
+                        <input type="time" id="afEvHoraInicio" value="09:00" />
+                        <input type="time" id="afEvHoraFim" value="11:00" />
+                        <input type="text" id="afEvDuracaoPreview" readonly value="2h 00min" />
                     </div>
 
                     <div style="margin-top: 4px;">
@@ -775,4 +752,5 @@ window.MAPOS_AGENDA_CONFIG = {
     fluxos: <?= json_encode($fluxosLista); ?>
 };
 </script>
+<script src="<?= base_url('assets/js/mapos-time-picker.js?v=' . (@filemtime(FCPATH . 'assets/js/mapos-time-picker.js') ?: '1')); ?>"></script>
 <script src="<?= base_url('assets/js/agenda-fluxos.js?v=' . (@filemtime(FCPATH . 'assets/js/agenda-fluxos.js') ?: '1')); ?>"></script>

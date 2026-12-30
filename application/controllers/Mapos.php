@@ -1024,6 +1024,7 @@ class Mapos extends MY_Controller {
         $this->data['backup_auto_cfg'] = $this->backup_auto_lib->getConfig();
         $this->data['backup_auto_historico'] = $this->backup_auto_lib->getHistorico();
         $this->data['backup_zip_supported'] = class_exists('ZipArchive');
+        $this->data['backup_multilojas_lista'] = [];
 
         $vitCfg = $this->vitrine_model->getConfig();
         $this->data['vit_config'] = $vitCfg;
@@ -1049,6 +1050,26 @@ class Mapos extends MY_Controller {
                 'usuarios_matriz' => $matrizDb->select('idUsuarios, nome, email, permissoes_id, situacao')->order_by('situacao', 'DESC')->order_by('nome', 'ASC')->get('usuarios')->result_array(),
                 'permissoes' => $matrizDb->select('idPermissao, nome')->where('situacao', 1)->order_by('idPermissao', 'ASC')->get('permissoes')->result_array(),
             ];
+            if (multilojas_esta_ativo()) {
+                $todasLojas = $this->multilojas_lib->listarTodasLojas();
+                $listaBkp = [];
+                foreach ($todasLojas as $lj) {
+                    if (isset($lj['ativo']) && (int) $lj['ativo'] === 0) {
+                        continue;
+                    }
+                    $ljId = (int) ($lj['id'] ?? 0);
+                    if ($ljId <= 0) {
+                        continue;
+                    }
+                    $listaBkp[] = [
+                        'id' => $ljId,
+                        'nome' => html_entity_decode((string) ($lj['nome'] ?? ('Loja ' . $ljId)), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                        'slug' => (string) ($lj['slug'] ?? ('loja-' . $ljId)),
+                        'url' => site_url('multilojas/backupLoja/' . $ljId),
+                    ];
+                }
+                $this->data['backup_multilojas_lista'] = $listaBkp;
+            }
         }
 
         $this->data['view'] = 'mapos/configurar';
@@ -3491,12 +3512,32 @@ class Mapos extends MY_Controller {
         $cfg = $this->backup_auto_lib->getConfig();
         unset($cfg['backup_token']);
 
+        $lojasBkp = [];
+        if (multilojas_esta_ativo() && ! empty($this->data['is_admin_mestre'])) {
+            $this->load->library('multilojas_lib');
+            foreach ($this->multilojas_lib->listarTodasLojas() as $lj) {
+                if (isset($lj['ativo']) && (int) $lj['ativo'] === 0) {
+                    continue;
+                }
+                $ljId = (int) ($lj['id'] ?? 0);
+                if ($ljId > 0) {
+                    $lojasBkp[] = [
+                        'id' => $ljId,
+                        'nome' => html_entity_decode((string) ($lj['nome'] ?? ('Loja ' . $ljId)), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                        'slug' => (string) ($lj['slug'] ?? ('loja-' . $ljId)),
+                        'url' => site_url('multilojas/backupLoja/' . $ljId),
+                    ];
+                }
+            }
+        }
+
         return $this->jsonOtaResponse([
             'ok' => true,
             'config' => $cfg,
             'deve_disparar_agora' => $this->backup_auto_lib->deveDispararAgora($cfg),
             'historico' => $this->backup_auto_lib->getHistorico(),
             'loja_slug' => multilojas_esta_ativo() ? multilojas_loja_atual_slug() : 'matriz',
+            'lojas_backup' => $lojasBkp,
             'download_url' => site_url('mapos/backupAutoDownload'),
             'extensao_url' => site_url('mapos/baixarExtensaoBackup'),
         ], 200);
@@ -3521,6 +3562,9 @@ class Mapos extends MY_Controller {
             'frequencia' => (string) $this->input->post('frequencia'),
             'subpasta_padrao' => (string) $this->input->post('subpasta_padrao'),
             'organizar_por_mes' => $this->input->post('organizar_por_mes') === '1',
+            'alerta_sem_backup_horas' => (int) $this->input->post('alerta_sem_backup_horas'),
+            'retencao_qtd' => (int) $this->input->post('retencao_qtd'),
+            'limpar_antigos_ext' => $this->input->post('limpar_antigos_ext') === '1',
         ]);
         unset($cfg['backup_token']);
 

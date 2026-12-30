@@ -35,9 +35,25 @@
       </select>
     </label>
 
+    <label class="field">
+      <span>Manter últimos backups</span>
+      <select id="retencaoQtd">
+        <option value="0">Manter todos</option>
+        <option value="10">Últimos 10</option>
+        <option value="20">Últimos 20</option>
+        <option value="30">Últimos 30</option>
+        <option value="60">Últimos 60</option>
+      </select>
+    </label>
+
     <label class="toggle">
       <input type="checkbox" id="organizarPorMes" />
       <span>Organizar em subpasta por loja e mês</span>
+    </label>
+
+    <label class="toggle">
+      <input type="checkbox" id="limparAntigos" />
+      <span>Apagar backups antigos automaticamente</span>
     </label>
 
     <label class="toggle">
@@ -46,6 +62,7 @@
     </label>
 
     <div class="last-box" id="lastBox">Nenhum backup registrado nesta extensão.</div>
+    <button type="button" id="btnLimpar" class="btn btn-clean" style="display:none;">Limpar excedentes</button>
 
     <div class="actions">
       <button type="button" id="btnSalvar" class="btn btn-sec">Salvar</button>

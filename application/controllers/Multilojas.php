@@ -748,6 +748,18 @@ class Multilojas extends MY_Controller
             return redirect('mapos/configurar?tab=multilojas');
         }
 
+        $lojaSlug = (string) ($res['slug'] ?? ('loja-' . (int) $id));
+        $this->load->library('backup_auto_lib');
+        $this->backup_auto_lib->registrarExecucao([
+            'arquivo' => (string) $res['filename'],
+            'loja' => $lojaSlug,
+            'origem' => 'multilojas',
+            'usuario' => (string) ($this->session->userdata('nome_admin') ?? ''),
+            'tamanho_kb' => (int) round(strlen((string) $res['content']) / 1024),
+        ]);
+
+        header('X-Mapos-Backup-Filename: ' . $res['filename']);
+        header('X-Mapos-Loja-Slug: ' . $lojaSlug);
         $this->load->helper('download');
         force_download($res['filename'], $res['content']);
     }

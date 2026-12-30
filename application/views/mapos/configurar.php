@@ -4146,6 +4146,10 @@
                     $bkpFreq = (string) ($bkpCfg['frequencia'] ?? 'diario');
                     $bkpSubpasta = (string) ($bkpCfg['subpasta_padrao'] ?? 'MapOS-Backups');
                     $bkpOrgMes = ! isset($bkpCfg['organizar_por_mes']) || ! empty($bkpCfg['organizar_por_mes']);
+                    $bkpAlertaHoras = isset($bkpCfg['alerta_sem_backup_horas']) ? (int) $bkpCfg['alerta_sem_backup_horas'] : 48;
+                    $bkpRetencaoQtd = isset($bkpCfg['retencao_qtd']) ? (int) $bkpCfg['retencao_qtd'] : 30;
+                    $bkpLimparAntigos = ! empty($bkpCfg['limpar_antigos_ext']);
+                    $bkpLojasLista = is_array($backup_multilojas_lista ?? null) ? $backup_multilojas_lista : [];
                     $bkpUltimoEm = ! empty($bkpCfg['ultimo_backup_em']) ? date('d/m/Y H:i', strtotime((string) $bkpCfg['ultimo_backup_em'])) : 'Nunca realizado';
                     $bkpZipOk = ! empty($backup_zip_supported);
                     ?>
@@ -4181,7 +4185,14 @@
                                         <span class="button__icon"><i class="bx bx-download"></i></span>
                                         <span class="button__text2">Backup Manual</span>
                                     </a>
+                                    <?php if (count($bkpLojasLista) > 1) : ?>
+                                        <button type="button" id="btnBkpTodasLojas" class="button btn btn-info">
+                                            <span class="button__icon"><i class="bx bx-buildings"></i></span>
+                                            <span class="button__text2">Backup de Todas as Lojas</span>
+                                        </button>
+                                    <?php endif; ?>
                                 </div>
+                                <div id="bkpBatchStatus" class="bkp-batch-status" style="display:none;"></div>
 
                                 <details class="bkp-install-guide">
                                     <summary><i class="bx bx-help-circle"></i> Como instalar a extensão no Chrome ou Edge</summary>
@@ -4226,6 +4237,31 @@
                                             <label class="bkp-switch-row">
                                                 <input type="checkbox" id="bkpAutoOrgMes" <?= $bkpOrgMes ? 'checked' : '' ?> />
                                                 <span>Organizar automaticamente por loja e mês</span>
+                                            </label>
+                                            <div class="bkp-field-pair">
+                                                <label class="bkp-field">
+                                                    <span>Alerta sem backup</span>
+                                                    <select id="bkpAlertaHoras">
+                                                        <option value="0" <?= $bkpAlertaHoras === 0 ? 'selected' : '' ?>>Desligado</option>
+                                                        <option value="48" <?= $bkpAlertaHoras === 48 ? 'selected' : '' ?>>Após 48 horas</option>
+                                                        <option value="168" <?= $bkpAlertaHoras === 168 ? 'selected' : '' ?>>Após 7 dias</option>
+                                                        <option value="336" <?= $bkpAlertaHoras === 336 ? 'selected' : '' ?>>Após 14 dias</option>
+                                                    </select>
+                                                </label>
+                                                <label class="bkp-field">
+                                                    <span>Retenção na extensão</span>
+                                                    <select id="bkpRetencaoQtd">
+                                                        <option value="0" <?= $bkpRetencaoQtd === 0 ? 'selected' : '' ?>>Manter todos</option>
+                                                        <option value="10" <?= $bkpRetencaoQtd === 10 ? 'selected' : '' ?>>Últimos 10</option>
+                                                        <option value="20" <?= $bkpRetencaoQtd === 20 ? 'selected' : '' ?>>Últimos 20</option>
+                                                        <option value="30" <?= $bkpRetencaoQtd === 30 ? 'selected' : '' ?>>Últimos 30</option>
+                                                        <option value="60" <?= $bkpRetencaoQtd === 60 ? 'selected' : '' ?>>Últimos 60</option>
+                                                    </select>
+                                                </label>
+                                            </div>
+                                            <label class="bkp-switch-row">
+                                                <input type="checkbox" id="bkpLimparAntigos" <?= $bkpLimparAntigos ? 'checked' : '' ?> />
+                                                <span>Apagar backups antigos excedentes pela extensão</span>
                                             </label>
                                         </div>
                                     </div>
@@ -6727,6 +6763,36 @@
     .bkp-hist-item strong { font-size: 12px; word-break: break-all; }
     .bkp-hist-item span { font-size: 11px; color: #64748b; }
     .bkp-hist-empty { font-size: 12.5px; color: #64748b; padding: 8px 0; }
+    .bkp-batch-status {
+        margin-top: 10px;
+        padding: 9px 12px;
+        border-radius: 8px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1e40af;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+    .bkp-batch-status.is-done {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+        color: #166534;
+    }
+    .bkp-batch-status.is-warn {
+        background: #fffbeb;
+        border-color: #fde68a;
+        color: #92400e;
+    }
+    html.mapos-theme-dark .bkp-batch-status {
+        background: #1e3a5f;
+        border-color: #3b82f6;
+        color: #dbeafe;
+    }
+    html.mapos-theme-dark .bkp-batch-status.is-done {
+        background: #064e3b;
+        border-color: #10b981;
+        color: #a7f3d0;
+    }
     html.mapos-theme-dark .bkp-install-guide,
     html.mapos-theme-dark .bkp-hist-item {
         background: #1e2230;
@@ -6787,6 +6853,10 @@
             });
             $('#btnBkpSalvarCfg').on('click', function () {
                 var $btn = $(this).prop('disabled', true);
+                var sub = ($('#bkpAutoSubpasta').val() || '').trim() || 'MapOS-Backups';
+                var org = $('#bkpAutoOrgMes').is(':checked');
+                var retQtd = parseInt($('#bkpRetencaoQtd').val(), 10) || 0;
+                var limparAnt = $('#bkpLimparAntigos').is(':checked');
                 $.ajax({
                     url: '<?= site_url('mapos/salvarBackupAutoConfig') ?>',
                     type: 'POST',
@@ -6794,12 +6864,26 @@
                     data: {
                         ativo: $('#bkpAutoAtivo').is(':checked') ? '1' : '0',
                         frequencia: $('#bkpAutoFreq').val() || 'diario',
-                        subpasta_padrao: ($('#bkpAutoSubpasta').val() || '').trim() || 'MapOS-Backups',
-                        organizar_por_mes: $('#bkpAutoOrgMes').is(':checked') ? '1' : '0'
+                        subpasta_padrao: sub,
+                        organizar_por_mes: org ? '1' : '0',
+                        alerta_sem_backup_horas: $('#bkpAlertaHoras').val() || '0',
+                        retencao_qtd: String(retQtd),
+                        limpar_antigos_ext: limparAnt ? '1' : '0'
                     }
                 }).done(function (res) {
                     if (res && res.ok) {
-                        if (res.config && res.config.subpasta_padrao) $('#bkpAutoSubpasta').val(res.config.subpasta_padrao);
+                        if (res.config && res.config.subpasta_padrao) {
+                            sub = res.config.subpasta_padrao;
+                            $('#bkpAutoSubpasta').val(sub);
+                        }
+                        if (window.MaposBackupBridge && window.MaposBackupBridge.getState().installed && window.MaposBackupBridge.syncConfig) {
+                            window.MaposBackupBridge.syncConfig({
+                                subpasta: sub,
+                                organizarPorMes: org,
+                                retencaoQtd: retQtd,
+                                limparAntigos: limparAnt
+                            });
+                        }
                         if (window.showMaposToast) window.showMaposToast(res.message || 'Salvo!', 'success', 2500);
                     } else if (window.showMaposToast) {
                         window.showMaposToast((res && res.message) || 'Erro ao salvar.', 'error', 2800);
@@ -6810,15 +6894,82 @@
                     $btn.prop('disabled', false);
                 });
             });
+            var bkpLojasBatch = <?= json_encode($bkpLojasLista, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+            $('#btnBkpTodasLojas').on('click', function () {
+                if (!Array.isArray(bkpLojasBatch) || !bkpLojasBatch.length) return;
+                var $btn = $(this).prop('disabled', true);
+                var $st = $('#bkpBatchStatus').removeClass('is-done is-warn').show();
+                var sub = ($('#bkpAutoSubpasta').val() || '').trim() || 'MapOS-Backups';
+                var org = $('#bkpAutoOrgMes').is(':checked');
+                var retQtd = parseInt($('#bkpRetencaoQtd').val(), 10) || 0;
+                var limparAnt = $('#bkpLimparAntigos').is(':checked');
+                var hasExt = !!(window.MaposBackupBridge && window.MaposBackupBridge.getState().installed);
+                var idx = 0;
+                var okCount = 0;
+
+                function refreshLastInfo() {
+                    $.getJSON('<?= site_url('mapos/backupAutoConfig') ?>', function (j) {
+                        if (j && j.ok && j.config && j.config.ultimo_backup_em) {
+                            $('#bkpUltimoTxt').text(j.config.ultimo_backup_em);
+                        }
+                    });
+                }
+
+                function nextLoja() {
+                    if (idx >= bkpLojasBatch.length) {
+                        $btn.prop('disabled', false);
+                        $st.addClass(okCount === bkpLojasBatch.length ? 'is-done' : 'is-warn')
+                            .text(okCount + ' de ' + bkpLojasBatch.length + ' backups concluídos.');
+                        if (window.showMaposToast) {
+                            window.showMaposToast(okCount + ' de ' + bkpLojasBatch.length + ' backups de lojas concluídos.', okCount === bkpLojasBatch.length ? 'success' : 'warning', 4000);
+                        }
+                        setTimeout(refreshLastInfo, 700);
+                        return;
+                    }
+                    var lj = bkpLojasBatch[idx];
+                    idx++;
+                    $st.text('Salvando ' + idx + ' de ' + bkpLojasBatch.length + ': ' + lj.nome + '...');
+
+                    if (hasExt) {
+                        window.MaposBackupBridge.trigger({
+                            url: lj.url,
+                            lojaSlug: lj.slug,
+                            subpasta: sub,
+                            organizarPorMes: org,
+                            retencaoQtd: retQtd,
+                            limparAntigos: limparAnt,
+                            origem: 'multilojas'
+                        }, function (res) {
+                            if (res && res.ok) okCount++;
+                            setTimeout(nextLoja, 350);
+                        });
+                    } else {
+                        var ifr = document.createElement('iframe');
+                        ifr.style.display = 'none';
+                        ifr.src = lj.url;
+                        document.body.appendChild(ifr);
+                        okCount++;
+                        setTimeout(function () {
+                            if (ifr.parentNode) ifr.parentNode.removeChild(ifr);
+                        }, 15000);
+                        setTimeout(nextLoja, 1200);
+                    }
+                }
+                nextLoja();
+            });
             $('#btnBkpTestarAgora').on('click', function () {
                 var $btn = $(this).prop('disabled', true);
                 var sub = ($('#bkpAutoSubpasta').val() || '').trim() || 'MapOS-Backups';
                 var org = $('#bkpAutoOrgMes').is(':checked');
+                var retQtd = parseInt($('#bkpRetencaoQtd').val(), 10) || 0;
+                var limparAnt = $('#bkpLimparAntigos').is(':checked');
                 if (window.MaposBackupBridge && window.MaposBackupBridge.getState().installed) {
                     window.MaposBackupBridge.trigger({
                         url: '<?= site_url('mapos/backupAutoDownload?origem=teste') ?>',
                         subpasta: sub,
                         organizarPorMes: org,
+                        retencaoQtd: retQtd,
+                        limparAntigos: limparAnt,
                         origem: 'teste'
                     }, function (res) {
                         $btn.prop('disabled', false);

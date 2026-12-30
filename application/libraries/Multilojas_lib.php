@@ -3103,9 +3103,13 @@ class Multilojas_lib
         ];
         $backup = $dbUtil->backup($prefs);
 
+        $filename = 'backup-' . $loja['slug'] . '-' . date('Y-m-d-H\hi') . '.zip';
+
         return [
             'ok' => true,
-            'filename' => 'backup-' . $loja['slug'] . '-' . date('Y-m-d-H\hi') . '.zip',
+            'filename' => $filename,
+            'slug' => (string) $loja['slug'],
+            'nome' => (string) ($loja['nome'] ?? $loja['slug']),
             'content' => $backup,
         ];
     }

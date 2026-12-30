@@ -28,6 +28,7 @@ if ($osRow && ! empty($osRow->agendamento_inicio) && ! empty($osRow->agendamento
 $agGoogleUrl = $agendamento_google_url ?? '';
 ?>
 
+<link rel="stylesheet" href="<?= base_url('assets/css/mapos-time-picker.css?v=' . (@filemtime(FCPATH . 'assets/css/mapos-time-picker.css') ?: '1')); ?>" />
 <style>
     .os-ag-wrap {
         padding: 12px;
@@ -41,22 +42,55 @@ $agGoogleUrl = $agendamento_google_url ?? '';
         box-sizing: border-box;
     }
     .os-ag-card {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 14px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        padding: 14px 16px;
         margin-bottom: 12px;
         min-width: 0;
+        color: #0f172a;
+    }
+    .os-ag-card-soft {
+        background: #f8fafc;
+    }
+    html.mapos-theme-dark .os-ag-card {
+        background: #1e2230;
+        border-color: #334155;
+        color: #f1f5f9;
+    }
+    html.mapos-theme-dark .os-ag-card-soft {
+        background: #161b26;
+    }
+    html.mapos-theme-dark .os-ag-previa-item {
+        background: #0f172a;
+        border-color: #334155;
+        color: #f1f5f9;
+    }
+    html.mapos-theme-dark .os-ag-previa-title {
+        color: #f8fafc !important;
+    }
+    html.mapos-theme-dark .os-ag-conflito-alert {
+        background: #450a0a;
+        border-color: #991b1b;
+        color: #fecaca;
+    }
+    html.mapos-theme-dark .os-ag-muted {
+        color: #94a3b8 !important;
+    }
+    .os-ag-muted {
+        color: #64748b;
     }
     .os-ag-grid {
         display: grid;
-        grid-template-columns: 1.15fr 0.85fr;
+        grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
         gap: 14px;
     }
-    .os-ag-field-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
+    .os-ag-previa-title {
+        font-weight: 700;
+        color: #0f172a;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .os-ag-btn.button.btn {
         display: inline-flex !important;
@@ -158,48 +192,34 @@ $agGoogleUrl = $agendamento_google_url ?? '';
 </style>
 
 <div class="span12 os-ag-wrap">
-    <div class="os-ag-card">
+    <div class="os-ag-card os-ag-card-soft">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
             <label style="display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer;font-size:13.5px;font-weight:700;">
                 <input type="checkbox" id="osAgAtivoCheck" <?= $agAtivo ? 'checked' : ''; ?> style="margin:0;width:17px;height:17px;">
                 <span><i class="bx bx-calendar-check" style="color:#0284c7;"></i> Ativar agendamento com horário para esta O.S.</span>
             </label>
-            <span class="label label-info">Barra vertical no Fluxo de O.S.</span>
+            <span class="label label-info">Exibido no Fluxo de O.S.</span>
         </div>
-        <div style="font-size:12px;color:#64748b;margin-top:4px;">
-            As datas contábeis/garantia da OS na primeira aba (<em>Data Inicial</em> e <em>Data Final</em>) continuam preservadas normalmente.
+        <div class="os-ag-muted" style="font-size:12px;margin-top:4px;">
+            As datas iniciais e finais da aba Detalhes continuam preservadas normalmente.
         </div>
     </div>
 
     <div id="osAgCamposWrap" style="<?= $agAtivo ? '' : 'display:none;'; ?>">
         <div class="os-ag-grid">
-            <div class="os-ag-card" style="background:#ffffff;">
-                <h5 style="margin:0 0 10px 0;font-size:14px;"><i class="bx bx-time-five"></i> Janela de Atendimento da O.S.</h5>
+            <div class="os-ag-card">
+                <h5 style="margin:0 0 10px 0;font-size:14px;"><i class="bx bx-time-five"></i> Janela de Atendimento</h5>
 
-                <div class="os-ag-field-grid">
-                    <div>
-                        <label for="osAgDataIni" style="font-size:12px;font-weight:700;">Data de Início *</label>
-                        <input type="date" id="osAgDataIni" value="<?= htmlspecialchars($agDataIniYmd, ENT_QUOTES, 'UTF-8'); ?>" style="width:100%;height:34px;" />
-                    </div>
-                    <div>
-                        <label for="osAgHoraIni" style="font-size:12px;font-weight:700;">Hora de Início *</label>
-                        <input type="time" id="osAgHoraIni" value="<?= htmlspecialchars($agHoraIni, ENT_QUOTES, 'UTF-8'); ?>" style="width:100%;height:34px;" />
-                    </div>
+                <div id="osAgTimePickerMount"></div>
+                <div class="mtp-hidden-inputs" aria-hidden="true">
+                    <input type="date" id="osAgDataIni" value="<?= htmlspecialchars($agDataIniYmd, ENT_QUOTES, 'UTF-8'); ?>" />
+                    <input type="time" id="osAgHoraIni" value="<?= htmlspecialchars($agHoraIni, ENT_QUOTES, 'UTF-8'); ?>" />
+                    <input type="date" id="osAgDataFim" value="<?= htmlspecialchars($agDataFimYmd, ENT_QUOTES, 'UTF-8'); ?>" />
+                    <input type="time" id="osAgHoraFim" value="<?= htmlspecialchars($agHoraFim, ENT_QUOTES, 'UTF-8'); ?>" />
                 </div>
 
-                <div class="os-ag-field-grid" style="margin-top:6px;">
-                    <div>
-                        <label for="osAgDataFim" style="font-size:12px;font-weight:700;">Data de Finalização *</label>
-                        <input type="date" id="osAgDataFim" value="<?= htmlspecialchars($agDataFimYmd, ENT_QUOTES, 'UTF-8'); ?>" style="width:100%;height:34px;" />
-                    </div>
-                    <div>
-                        <label for="osAgHoraFim" style="font-size:12px;font-weight:700;">Hora de Finalização *</label>
-                        <input type="time" id="osAgHoraFim" value="<?= htmlspecialchars($agHoraFim, ENT_QUOTES, 'UTF-8'); ?>" style="width:100%;height:34px;" />
-                    </div>
-                </div>
-
-                <div style="margin-top:6px;">
-                    <label for="osAgObs" style="font-size:12px;font-weight:700;">Local / Ponto / Observação do Agendamento</label>
+                <div style="margin-top:10px;">
+                    <label for="osAgObs" style="font-size:12px;font-weight:700;">Local ou Observação</label>
                     <input type="text" id="osAgObs" value="<?= htmlspecialchars($agObs, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Ex.: Bancada 2, Box 04 ou atendimento externo" style="width:100%;height:34px;" />
                 </div>
 
@@ -231,14 +251,14 @@ $agGoogleUrl = $agendamento_google_url ?? '';
                 </div>
             </div>
 
-            <div class="os-ag-card">
+            <div class="os-ag-card os-ag-card-soft">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
                     <h5 style="margin:0;font-size:14px;"><i class="bx bx-git-branch"></i> Prévia dos Fluxos no Dia</h5>
                     <button type="button" class="button btn btn-mini btn-inverse os-ag-btn os-ag-icon-only" id="osAgAtualizarPreviaBtn" title="Atualizar prévia">
                         <span class="button__icon"><i class="bx bx-refresh"></i></span>
                     </button>
                 </div>
-                <div style="font-size:11.5px;color:#64748b;margin-bottom:8px;">
+                <div class="os-ag-muted" style="font-size:11.5px;margin-bottom:8px;">
                     Veja os horários ocupados no dia ou clique em <strong>Usar horário</strong> para encaixar este serviço:
                 </div>
                 <div id="osAgPreviaLista" style="max-height: 290px; overflow-y: auto;">
@@ -261,12 +281,30 @@ $agGoogleUrl = $agendamento_google_url ?? '';
 <?php if (! $isEdicao) : ?>
 <script>if (typeof window.Swal === 'undefined') { document.write('<script src="<?= base_url('assets/js/sweetalert2.all.min.js'); ?>"><\/script>'); }</script>
 <?php endif; ?>
+<script src="<?= base_url('assets/js/mapos-time-picker.js?v=' . (@filemtime(FCPATH . 'assets/js/mapos-time-picker.js') ?: '1')); ?>"></script>
 <script>
 $(document).ready(function () {
     var osIdAtual = <?= (int) $osIdAtual; ?>;
     var urlPrevia = <?= json_encode(site_url('agenda/previa_dia_os')); ?>;
     var urlSalvarAjax = <?= json_encode(site_url('os/salvarAgendamento')); ?>;
     var ultimoConflitoRes = { conflitos: [], sugestao: null };
+    var osPreviaDebounce = null;
+    var osTimePicker = null;
+    if (window.MaposTimePicker && document.getElementById('osAgTimePickerMount')) {
+        osTimePicker = window.MaposTimePicker.mount({
+            container: '#osAgTimePickerMount',
+            startDate: '#osAgDataIni',
+            startTime: '#osAgHoraIni',
+            endDate: '#osAgDataFim',
+            endTime: '#osAgHoraFim',
+            chips: [15, 30, 60, 90, 120],
+            onChange: function () {
+                syncHiddenAgendamentoInputs();
+                clearTimeout(osPreviaDebounce);
+                osPreviaDebounce = setTimeout(carregarPreviaEConflito, 180);
+            }
+        });
+    }
 
     function syncHiddenAgendamentoInputs() {
         var isChecked = $('#osAgAtivoCheck').is(':checked');
@@ -348,8 +386,8 @@ $(document).ready(function () {
                         : (it.hora_inicio + ' – ' + it.hora_fim);
                     listHtml += '<div class="os-ag-previa-item" style="border-left-color:' + escapeAgHtml(it.fluxo_cor || '#0284c7') + ';">'
                         + '<div style="min-width:0;">'
-                        + '  <div style="font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeAgHtml(it.titulo) + '</div>'
-                        + '  <div style="color:#64748b;font-size:11px;">' + escapeAgHtml(it.fluxo_nome) + ' • <strong>' + escapeAgHtml(badgeTipo) + '</strong></div>'
+                        + '  <div class="os-ag-previa-title">' + escapeAgHtml(it.titulo) + '</div>'
+                        + '  <div class="os-ag-muted" style="font-size:11px;">' + escapeAgHtml(it.fluxo_nome) + ' • <strong>' + escapeAgHtml(badgeTipo) + '</strong></div>'
                         + '</div>'
                         + '<button type="button" class="button btn btn-mini btn-info os-ag-btn os-ag-snap-btn" '
                         + 'data-dini="' + escapeAgHtml(it.data_inicio) + '" '
@@ -396,6 +434,7 @@ $(document).ready(function () {
         $('#osAgDataFim').val($(this).attr('data-dfim'));
         $('#osAgHoraIni').val($(this).attr('data-hini'));
         $('#osAgHoraFim').val($(this).attr('data-hfim'));
+        if (osTimePicker) osTimePicker.syncFromInputs();
         carregarPreviaEConflito();
         if (window.showMaposToast) {
             window.showMaposToast('Janela de horário aplicada à O.S.!', 'success', 1800);
@@ -409,6 +448,7 @@ $(document).ready(function () {
         $('#osAgHoraIni').val(s.hora_inicio);
         $('#osAgDataFim').val(s.data_fim);
         $('#osAgHoraFim').val(s.hora_fim);
+        if (osTimePicker) osTimePicker.syncFromInputs();
         carregarPreviaEConflito();
         if (window.showMaposToast) {
             window.showMaposToast('Próximo horário livre aplicado: ' + s.label, 'success', 2200);
@@ -449,6 +489,7 @@ $(document).ready(function () {
                 $('#osAgHoraIni').val(sug.hora_inicio);
                 $('#osAgDataFim').val(sug.data_fim);
                 $('#osAgHoraFim').val(sug.hora_fim);
+                if (osTimePicker) osTimePicker.syncFromInputs();
                 syncHiddenAgendamentoInputs();
                 onConfirm();
             } else if ((r.isConfirmed && !sug) || r.isDenied) {

@@ -20,6 +20,10 @@ class Backup_auto_lib
         'manual',
     ];
 
+    public const ALERTAS_HORAS = [0, 48, 168, 336];
+
+    public const RETENCOES_QTD = [0, 10, 20, 30, 60];
+
     /** @var CI_Controller */
     private $CI;
 
@@ -49,6 +53,9 @@ class Backup_auto_lib
             'frequencia' => 'diario',
             'subpasta_padrao' => 'MapOS-Backups',
             'organizar_por_mes' => true,
+            'alerta_sem_backup_horas' => 48,
+            'retencao_qtd' => 30,
+            'limpar_antigos_ext' => false,
             'ultimo_backup_em' => null,
             'ultimo_arquivo' => '',
             'backup_token' => '',
@@ -68,11 +75,24 @@ class Backup_auto_lib
             $freq = 'diario';
         }
 
+        $alertaHoras = isset($dec['alerta_sem_backup_horas']) ? (int) $dec['alerta_sem_backup_horas'] : 48;
+        if (! in_array($alertaHoras, self::ALERTAS_HORAS, true)) {
+            $alertaHoras = 48;
+        }
+
+        $retencaoQtd = isset($dec['retencao_qtd']) ? (int) $dec['retencao_qtd'] : 30;
+        if (! in_array($retencaoQtd, self::RETENCOES_QTD, true)) {
+            $retencaoQtd = 30;
+        }
+
         return [
             'ativo' => ! empty($dec['ativo']),
             'frequencia' => $freq,
             'subpasta_padrao' => self::sanitizarSubpasta((string) ($dec['subpasta_padrao'] ?? 'MapOS-Backups')),
             'organizar_por_mes' => ! isset($dec['organizar_por_mes']) || ! empty($dec['organizar_por_mes']),
+            'alerta_sem_backup_horas' => $alertaHoras,
+            'retencao_qtd' => $retencaoQtd,
+            'limpar_antigos_ext' => ! empty($dec['limpar_antigos_ext']),
             'ultimo_backup_em' => ! empty($dec['ultimo_backup_em']) ? (string) $dec['ultimo_backup_em'] : null,
             'ultimo_arquivo' => (string) ($dec['ultimo_arquivo'] ?? ''),
             'backup_token' => (string) ($dec['backup_token'] ?? ''),
@@ -87,6 +107,24 @@ class Backup_auto_lib
             $freq = 'diario';
         }
 
+        $alertaHoras = array_key_exists('alerta_sem_backup_horas', $input)
+            ? (int) $input['alerta_sem_backup_horas']
+            : (int) $atual['alerta_sem_backup_horas'];
+        if (! in_array($alertaHoras, self::ALERTAS_HORAS, true)) {
+            $alertaHoras = 48;
+        }
+
+        $retencaoQtd = array_key_exists('retencao_qtd', $input)
+            ? (int) $input['retencao_qtd']
+            : (int) $atual['retencao_qtd'];
+        if (! in_array($retencaoQtd, self::RETENCOES_QTD, true)) {
+            $retencaoQtd = 30;
+        }
+
+        $limparAntigos = array_key_exists('limpar_antigos_ext', $input)
+            ? ! empty($input['limpar_antigos_ext'])
+            : ! empty($atual['limpar_antigos_ext']);
+
         $token = $atual['backup_token'];
         if (! empty($input['rotacionar_token']) || $token === '') {
             $token = bin2hex(random_bytes(24));
@@ -97,6 +135,9 @@ class Backup_auto_lib
             'frequencia' => $freq,
             'subpasta_padrao' => self::sanitizarSubpasta((string) ($input['subpasta_padrao'] ?? $atual['subpasta_padrao'])),
             'organizar_por_mes' => ! empty($input['organizar_por_mes']),
+            'alerta_sem_backup_horas' => $alertaHoras,
+            'retencao_qtd' => $retencaoQtd,
+            'limpar_antigos_ext' => $limparAntigos,
             'ultimo_backup_em' => $atual['ultimo_backup_em'],
             'ultimo_arquivo' => $atual['ultimo_arquivo'],
             'backup_token' => $token,
@@ -105,6 +146,56 @@ class Backup_auto_lib
         $this->gravarConfigDb(self::CFG_KEY, json_encode($novo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         return $novo;
+    }
+
+    public function verificarAlertaAtraso(?array $cfg = null): ?array
+    {
+        $cfg = $cfg ?? $this->getConfig();
+        $limite = (int) ($cfg['alerta_sem_backup_horas'] ?? 48);
+        if ($limite <= 0) {
+            return null;
+        }
+
+        $ultimo = ! empty($cfg['ultimo_backup_em']) ? (string) $cfg['ultimo_backup_em'] : '';
+        if ($ultimo === '') {
+            return [
+                'atrasado' => true,
+                'nunca_feito' => true,
+                'horas' => null,
+                'limite_horas' => $limite,
+                'ultimo_backup_em' => null,
+                'urgente' => true,
+            ];
+        }
+
+        $ts = strtotime($ultimo);
+        if (! $ts) {
+            return [
+                'atrasado' => true,
+                'nunca_feito' => true,
+                'horas' => null,
+                'limite_horas' => $limite,
+                'ultimo_backup_em' => null,
+                'urgente' => true,
+            ];
+        }
+
+        $diffSeg = time() - $ts;
+        if ($diffSeg < ($limite * 3600)) {
+            return null;
+        }
+
+        $horas = (int) floor($diffSeg / 3600);
+        $urgente = $horas >= max(72, $limite * 2);
+
+        return [
+            'atrasado' => true,
+            'nunca_feito' => false,
+            'horas' => $horas,
+            'limite_horas' => $limite,
+            'ultimo_backup_em' => $ultimo,
+            'urgente' => $urgente,
+        ];
     }
 
     public function validarToken(string $token): bool
@@ -227,6 +318,8 @@ class Backup_auto_lib
             'lojaSlug' => preg_replace('/[^a-zA-Z0-9_\-]/', '-', strtolower($lojaSlug ?: 'matriz')),
             'subpasta' => self::sanitizarSubpasta((string) ($cfg['subpasta_padrao'] ?? 'MapOS-Backups')),
             'organizarPorMes' => ! empty($cfg['organizar_por_mes']),
+            'retencaoQtd' => (int) ($cfg['retencao_qtd'] ?? 30),
+            'limparAntigos' => ! empty($cfg['limpar_antigos_ext']),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $zip->addFromString('defaults.json', $defaultsJson);
         $zip->close();

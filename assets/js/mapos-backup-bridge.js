@@ -60,8 +60,32 @@
                 lojaSlug: (opts && opts.lojaSlug) || cfg.lojaSlug || 'matriz',
                 subpasta: (opts && opts.subpasta) || state.subpasta || 'MapOS-Backups',
                 organizarPorMes: (opts && typeof opts.organizarPorMes === 'boolean') ? opts.organizarPorMes : true,
+                retencaoQtd: (opts && typeof opts.retencaoQtd === 'number') ? opts.retencaoQtd : undefined,
+                limparAntigos: (opts && typeof opts.limparAntigos === 'boolean') ? opts.limparAntigos : undefined,
                 origem: (opts && opts.origem) || 'erp'
             }
+        }, window.location.origin);
+    }
+
+    function syncConfig(partialCfg, cb) {
+        if (!state.installed) {
+            if (typeof cb === 'function') cb({ ok: false });
+            return;
+        }
+        var rid = nextId();
+        pending[rid] = typeof cb === 'function' ? cb : null;
+        setTimeout(function () {
+            if (pending[rid]) {
+                var fn = pending[rid];
+                delete pending[rid];
+                fn({ ok: false });
+            }
+        }, 5000);
+        window.postMessage({
+            channel: CHANNEL,
+            type: 'SYNC_CONFIG',
+            requestId: rid,
+            payload: partialCfg || {}
         }, window.location.origin);
     }
 
@@ -88,6 +112,8 @@
                     lojaSlug: cfg.lojaSlug || 'matriz',
                     subpasta: json.config.subpasta_padrao || state.subpasta,
                     organizarPorMes: Boolean(json.config.organizar_por_mes),
+                    retencaoQtd: (typeof json.config.retencao_qtd === 'number') ? json.config.retencao_qtd : undefined,
+                    limparAntigos: Boolean(json.config.limpar_antigos_ext),
                     origem: 'auto'
                 }, function (res) {
                     if (res && res.ok && window.showMaposToast) {
@@ -125,13 +151,24 @@
                 state.ultimoBackup = msg.result.ultimoBackup;
             }
             cb(msg.result || { ok: false, error: 'Resposta inválida da extensão.' });
+            return;
+        }
+
+        if (msg.type === 'SYNC_CONFIG_RESULT' && msg.requestId && pending[msg.requestId]) {
+            var scb = pending[msg.requestId];
+            delete pending[msg.requestId];
+            if (msg.result && msg.result.config && msg.result.config.subpasta) {
+                state.subpasta = msg.result.config.subpasta;
+            }
+            scb(msg.result || { ok: false });
         }
     });
 
     window.MaposBackupBridge = {
         getState: function () { return state; },
         ping: sendPing,
-        trigger: triggerBackup
+        trigger: triggerBackup,
+        syncConfig: syncConfig
     };
 
     // Dispara ping imediato e repete após 600ms para cobrir atraso de carregamento do content script

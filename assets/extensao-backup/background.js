@@ -1,5 +1,6 @@
 'use strict';
 
+var EXT_VERSION = '1.1.0';
 var ALARM_NAME = 'mapos_backup_auto_alarm';
 var DEFAULT_SETTINGS = {
   erpOrigin: '',
@@ -8,8 +9,28 @@ var DEFAULT_SETTINGS = {
   subpasta: 'MapOS-Backups',
   organizarPorMes: true,
   notificar: true,
-  autoAlarmeHoras: 0
+  autoAlarmeHoras: 0,
+  retencaoQtd: 30,
+  limparAntigos: false
 };
+var RETENTION_VALUES = [0, 10, 20, 30, 60];
+
+function normalizarRetencao(val) {
+  var n = parseInt(val, 10);
+  if (isNaN(n) || RETENTION_VALUES.indexOf(n) === -1) {
+    return 30;
+  }
+  return n;
+}
+
+function extrairSlugBackupArquivo(filename) {
+  var base = String(filename || '').replace(/\\/g, '/').split('/').pop() || '';
+  var m = base.match(/^backup-([a-zA-Z0-9_\-]+?)-\d{4}-\d{2}-\d{2}/i);
+  if (m && m[1]) {
+    return m[1].toLowerCase().slice(0, 48);
+  }
+  return '';
+}
 
 function sanitizarSubpasta(raw) {
   var s = String(raw || '').replace(/\\/g, '/').replace(/\.\.+/g, '');
@@ -69,6 +90,69 @@ function lerUltimoBackup() {
   });
 }
 
+function lerHistorico() {
+  return new Promise(function (resolve) {
+    chrome.storage.local.get({ backupHistorico: [] }, function (res) {
+      resolve(Array.isArray(res.backupHistorico) ? res.backupHistorico : []);
+    });
+  });
+}
+
+function removerDownloadAntigo(downloadId) {
+  return new Promise(function (resolve) {
+    if (!downloadId || !chrome.downloads) {
+      resolve();
+      return;
+    }
+    try {
+      chrome.downloads.removeFile(downloadId, function () {
+        void chrome.runtime.lastError;
+        try {
+          chrome.downloads.erase({ id: downloadId }, function () {
+            void chrome.runtime.lastError;
+            resolve();
+          });
+        } catch (e2) {
+          resolve();
+        }
+      });
+    } catch (e) {
+      resolve();
+    }
+  });
+}
+
+function aplicarRetencao(cfg, forcarLimpeza) {
+  return lerHistorico().then(function (hist) {
+    var limite = normalizarRetencao(cfg.retencaoQtd);
+    if (limite <= 0 || hist.length <= limite) {
+      return { removidos: 0, total: hist.length, limite: limite };
+    }
+    if (!cfg.limparAntigos && !forcarLimpeza) {
+      var hoje = new Date().toISOString().slice(0, 10);
+      chrome.storage.local.get({ ultimoAvisoRetencao: '' }, function (st) {
+        if (st.ultimoAvisoRetencao !== hoje) {
+          chrome.storage.local.set({ ultimoAvisoRetencao: hoje });
+          notificar('Backups acumulados', 'Há ' + hist.length + ' cópias salvas (limite: ' + limite + ').', cfg);
+        }
+      });
+      return { removidos: 0, total: hist.length, limite: limite };
+    }
+
+    var manter = hist.slice(0, limite);
+    var remover = hist.slice(limite);
+    return Promise.all(remover.map(function (it) {
+      return removerDownloadAntigo(it && it.downloadId);
+    })).then(function () {
+      return new Promise(function (resolve) {
+        chrome.storage.local.set({ backupHistorico: manter }, function () {
+          resolve({ removidos: remover.length, total: manter.length, limite: limite });
+        });
+      });
+    });
+  });
+}
+
 function registrarAlarme(horas) {
   chrome.alarms.clear(ALARM_NAME, function () {
     var h = parseInt(horas, 10) || 0;
@@ -106,6 +190,11 @@ function dispararBackup(opts, cfg) {
     var orgTemp = (opts && typeof opts.organizarPorMes === 'boolean') ? opts.organizarPorMes : cfg.organizarPorMes;
     var caminho = montarCaminhoRelativo({ subpasta: subTemp, organizarPorMes: orgTemp, lojaSlug: loja }, arquivo, loja);
 
+    var cfgEfetiva = Object.assign({}, cfg, {
+      retencaoQtd: (opts && typeof opts.retencaoQtd === 'number') ? normalizarRetencao(opts.retencaoQtd) : normalizarRetencao(cfg.retencaoQtd),
+      limparAntigos: (opts && typeof opts.limparAntigos === 'boolean') ? opts.limparAntigos : Boolean(cfg.limparAntigos)
+    });
+
     chrome.downloads.download({
       url: url,
       filename: caminho,
@@ -121,11 +210,17 @@ function dispararBackup(opts, cfg) {
       var reg = {
         em: new Date().toISOString(),
         arquivo: caminho,
+        loja: String(loja || cfg.lojaSlug || 'matriz'),
         downloadId: downloadId,
         origem: (opts && opts.origem) || 'manual'
       };
-      chrome.storage.local.set({ ultimoBackup: reg });
-      notificar('Map-OS Backup salvo', 'Arquivo enviado para Downloads/' + caminho, cfg);
+      lerHistorico().then(function (hist) {
+        var nextHist = [reg].concat(hist).slice(0, 200);
+        chrome.storage.local.set({ ultimoBackup: reg, backupHistorico: nextHist }, function () {
+          aplicarRetencao(cfgEfetiva, false);
+        });
+      });
+      notificar('Map-OS Backup salvo', 'Arquivo enviado para Downloads/' + caminho, cfgEfetiva);
       resolve({ ok: true, downloadId: downloadId, filename: caminho, ultimoBackup: reg });
     });
   });
@@ -142,6 +237,8 @@ chrome.runtime.onInstalled.addListener(function () {
         if (defs.lojaSlug && (!merged.lojaSlug || merged.lojaSlug === 'matriz')) merged.lojaSlug = String(defs.lojaSlug);
         if (defs.subpasta && (!merged.subpasta || merged.subpasta === 'MapOS-Backups')) merged.subpasta = sanitizarSubpasta(defs.subpasta);
         if (typeof defs.organizarPorMes === 'boolean') merged.organizarPorMes = defs.organizarPorMes;
+        if (typeof defs.retencaoQtd === 'number') merged.retencaoQtd = normalizarRetencao(defs.retencaoQtd);
+        if (typeof defs.limparAntigos === 'boolean') merged.limparAntigos = defs.limparAntigos;
         chrome.storage.sync.set(merged);
         registrarAlarme(merged.autoAlarmeHoras);
       });
@@ -175,7 +272,12 @@ chrome.downloads.onDeterminingFilename.addListener(function (item, suggest) {
       suggest();
       return;
     }
-    var destino = montarCaminhoRelativo(cfg, item.filename || '', cfg.lojaSlug);
+    var slugLoja = cfg.lojaSlug;
+    if (/\/multilojas\/backupLoja/i.test(itemUrl)) {
+      var slugArq = extrairSlugBackupArquivo(item.filename || '');
+      if (slugArq) slugLoja = slugArq;
+    }
+    var destino = montarCaminhoRelativo(cfg, item.filename || '', slugLoja);
     suggest({ filename: destino, conflictAction: 'uniquify' });
   });
   return true;
@@ -187,8 +289,43 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   }
 
   if (msg.type === 'MAPOS_EXT_GET_STATE') {
-    Promise.all([lerConfig(), lerUltimoBackup()]).then(function (pair) {
-      sendResponse({ ok: true, config: pair[0], ultimoBackup: pair[1], version: '1.0.0' });
+    Promise.all([lerConfig(), lerUltimoBackup(), lerHistorico()]).then(function (arr) {
+      sendResponse({
+        ok: true,
+        config: arr[0],
+        ultimoBackup: arr[1],
+        historicoCount: arr[2].length,
+        version: EXT_VERSION
+      });
+    });
+    return true;
+  }
+
+  if (msg.type === 'MAPOS_EXT_SYNC_CONFIG') {
+    var senderOriginSync = (sender && sender.url) ? extrairOrigem(sender.url) : '';
+    lerConfig().then(function (atual) {
+      if (sender && sender.tab && atual.erpOrigin && senderOriginSync && senderOriginSync !== extrairOrigem(atual.erpOrigin)) {
+        sendResponse({ ok: false, error: 'Origem não autorizada.' });
+        return;
+      }
+      var p = msg.payload || {};
+      var next = Object.assign({}, atual);
+      if (p.subpasta !== undefined) next.subpasta = sanitizarSubpasta(p.subpasta);
+      if (typeof p.organizarPorMes === 'boolean') next.organizarPorMes = p.organizarPorMes;
+      if (p.retencaoQtd !== undefined) next.retencaoQtd = normalizarRetencao(p.retencaoQtd);
+      if (typeof p.limparAntigos === 'boolean') next.limparAntigos = p.limparAntigos;
+      chrome.storage.sync.set(next, function () {
+        sendResponse({ ok: true, config: next });
+      });
+    });
+    return true;
+  }
+
+  if (msg.type === 'MAPOS_EXT_CLEANUP_NOW') {
+    lerConfig().then(function (cfg) {
+      aplicarRetencao(cfg, true).then(function (res) {
+        sendResponse({ ok: true, result: res });
+      });
     });
     return true;
   }
@@ -202,7 +339,9 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
         subpasta: sanitizarSubpasta(msg.subpasta || atual.subpasta),
         organizarPorMes: Boolean(msg.organizarPorMes),
         notificar: Boolean(msg.notificar),
-        autoAlarmeHoras: parseInt(msg.autoAlarmeHoras, 10) || 0
+        autoAlarmeHoras: parseInt(msg.autoAlarmeHoras, 10) || 0,
+        retencaoQtd: msg.retencaoQtd !== undefined ? normalizarRetencao(msg.retencaoQtd) : normalizarRetencao(atual.retencaoQtd),
+        limparAntigos: msg.limparAntigos !== undefined ? Boolean(msg.limparAntigos) : Boolean(atual.limparAntigos)
       });
       chrome.storage.sync.set(next, function () {
         registrarAlarme(next.autoAlarmeHoras);

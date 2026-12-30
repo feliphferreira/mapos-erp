@@ -18,10 +18,28 @@
           channel: CHANNEL,
           type: 'PONG',
           requestId: msg.requestId || '',
-          version: res.version || '1.0.0',
+          version: res.version || '1.1.0',
           subpasta: (res.config && res.config.subpasta) || 'MapOS-Backups',
           organizarPorMes: Boolean(res.config && res.config.organizarPorMes),
+          retencaoQtd: (res.config && typeof res.config.retencaoQtd === 'number') ? res.config.retencaoQtd : 30,
+          limparAntigos: Boolean(res.config && res.config.limparAntigos),
           ultimoBackup: res.ultimoBackup || null
+        }, window.location.origin);
+      });
+      return;
+    }
+
+    if (msg.type === 'SYNC_CONFIG') {
+      chrome.runtime.sendMessage({
+        type: 'MAPOS_EXT_SYNC_CONFIG',
+        payload: msg.payload || {}
+      }, function (res) {
+        var payload = res || { ok: false };
+        window.postMessage({
+          channel: CHANNEL,
+          type: 'SYNC_CONFIG_RESULT',
+          requestId: msg.requestId || '',
+          result: payload
         }, window.location.origin);
       });
       return;

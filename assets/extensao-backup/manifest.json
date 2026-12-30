@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Map-OS ERP — Backup Automático",
   "description": "Salva automaticamente os backups do banco de dados do Map-OS ERP em uma subpasta pré-configurada dentro de Downloads, sem perguntar onde guardar.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "permissions": [
     "downloads",
     "storage",

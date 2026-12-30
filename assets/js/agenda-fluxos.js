@@ -103,9 +103,13 @@
     }
 
     function assignOverlapColumns(items) {
+        var endOf = function (x) {
+            return x._layoutEndMin !== undefined ? x._layoutEndMin : x._endMin;
+        };
+
         items.sort(function (a, b) {
             if (a._startMin !== b._startMin) return a._startMin - b._startMin;
-            return b._endMin - a._endMin;
+            return endOf(b) - endOf(a);
         });
 
         var clusters = [];
@@ -115,11 +119,11 @@
         items.forEach(function (it) {
             if (currentCluster.length === 0 || it._startMin < clusterEnd) {
                 currentCluster.push(it);
-                clusterEnd = Math.max(clusterEnd, it._endMin);
+                clusterEnd = Math.max(clusterEnd, endOf(it));
             } else {
                 clusters.push(currentCluster);
                 currentCluster = [it];
-                clusterEnd = it._endMin;
+                clusterEnd = endOf(it);
             }
         });
         if (currentCluster.length > 0) clusters.push(currentCluster);
@@ -136,9 +140,9 @@
                 }
                 if (placed === -1) {
                     placed = colsEnd.length;
-                    colsEnd.push(it._endMin);
+                    colsEnd.push(endOf(it));
                 } else {
-                    colsEnd[placed] = it._endMin;
+                    colsEnd[placed] = endOf(it);
                 }
                 it._colIndex = placed;
             });
@@ -1369,7 +1373,10 @@
                     var eMin = (ext.data_fim && ext.data_fim > state.selectedDate) ? DAY_MINUTES : hhmmToMin(ext.hora_fim);
                     if (eMin <= sMin) eMin = Math.min(DAY_MINUTES, sMin + 30);
                     it._startMin = sMin;
-                    it._endMin = Math.max(sMin + 25, Math.min(DAY_MINUTES, eMin));
+                    it._realEndMin = Math.min(DAY_MINUTES, eMin);
+                    // Separa altura visual mínima (25 min) da duração real do compromisso
+                    it._layoutEndMin = Math.max(sMin + 25, it._realEndMin);
+                    it._endMin = it._layoutEndMin;
                     timedItems.push(it);
                 }
             });
@@ -1438,24 +1445,31 @@
 
                 packed.forEach(function (it, bIdx) {
                     var ext = it.extendedProps || {};
+                    var realEndMin = it._realEndMin !== undefined ? it._realEndMin : it._endMin;
+                    var layoutEndMin = it._layoutEndMin !== undefined ? it._layoutEndMin : it._endMin;
                     var topPx = Math.round(minuteToY(it._startMin));
-                    var heightPx = Math.max(40, Math.round(minuteToY(it._endMin) - minuteToY(it._startMin)));
+                    var heightPx = Math.max(40, Math.round(minuteToY(layoutEndMin) - minuteToY(it._startMin)));
                     var leftPct = (it._colIndex / it._totalCols) * 100;
                     var widthPct = (1 / it._totalCols) * 100;
                     var cor = it.color || ext.cor || '#0ea5e9';
-                    var durMin = it._endMin - it._startMin;
+                    var durMin = Math.max(1, realEndMin - it._startMin);
+                    var durLabelMin = durMin;
+                    if (ext.data_inicio && ext.data_fim && ext.data_fim > ext.data_inicio) {
+                        var dSpan = Math.round((new Date(ext.data_fim + 'T12:00:00') - new Date(ext.data_inicio + 'T12:00:00')) / 86400000);
+                        durLabelMin = Math.max(1, (hhmmToMin(ext.hora_fim) - hhmmToMin(ext.hora_inicio)) + dSpan * 1440);
+                    }
 
                     var barKey = lIdx + '_' + bIdx;
                     renderedBarsMap[barKey] = it;
 
                     var isConcluded = !!ext.concluido;
-                    var isActiveNow = !isConcluded && isToday && nowMin >= it._startMin && nowMin < it._endMin;
+                    var isActiveNow = !isConcluded && isToday && nowMin >= it._startMin && nowMin < realEndMin;
                     var progressPct = 0;
                     if (isConcluded) {
                         progressPct = 100;
                     } else if (isActiveNow && durMin > 0) {
                         progressPct = Math.min(100, Math.max(0, ((nowMin - it._startMin) / durMin) * 100));
-                    } else if (isToday && nowMin >= it._endMin) {
+                    } else if (isToday && nowMin >= realEndMin) {
                         progressPct = 100;
                     }
 
@@ -1464,13 +1478,13 @@
                         liveBadge = '<span class="af-bar-status-done"><i class="bx bx-check"></i> Concluído</span>';
                     } else if (isToday) {
                         if (isActiveNow) {
-                            var restante = Math.max(1, Math.round(it._endMin - nowMin));
+                            var restante = Math.max(1, Math.ceil(realEndMin - nowMin));
                             liveBadge = '<span class="af-bar-status-live">'
                                 + (ext.tipo_rotulo === 'permanencia' ? 'Em permanência • sai em ' : 'Em andamento • restam ')
                                 + formatDur(restante)
                                 + '</span>';
                         } else if (it._startMin > nowMin && (it._startMin - nowMin) <= 180) {
-                            var falta = Math.max(1, Math.round(it._startMin - nowMin));
+                            var falta = Math.max(1, Math.ceil(it._startMin - nowMin));
                             liveBadge = '<span class="af-bar-status-live" style="background:rgba(14,165,233,0.14);color:#0369a1;">'
                                 + (ext.tipo_rotulo === 'permanencia' ? 'Chega em ' : 'Inicia em ')
                                 + formatDur(falta)
@@ -1479,8 +1493,8 @@
                     }
 
                     var topTagTxt = ext.tipo_rotulo === 'permanencia'
-                        ? ('Chegada ' + ext.hora_inicio + ' • Permanência ' + formatDur(durMin))
-                        : (ext.hora_inicio + ' – ' + ext.hora_fim + ' (' + formatDur(durMin) + ')');
+                        ? ('Chegada ' + ext.hora_inicio + ' • Permanência ' + formatDur(durLabelMin))
+                        : (ext.hora_inicio + ' – ' + ext.hora_fim + ' (' + formatDur(durLabelMin) + ')');
 
                     var metaLine = ext.tipo_item === 'os'
                         ? ('Status: ' + (ext.status_os || '-') + (ext.tecnico_nome ? ' • Téc.: ' + ext.tecnico_nome : ''))
@@ -1533,7 +1547,7 @@
                         + 'data-bar-key="' + barKey + '" '
                         + 'data-item-id="' + escapeHtml(it.id) + '" '
                         + 'data-start-min="' + Math.round(it._startMin) + '" '
-                        + 'data-end-min="' + Math.round(it._endMin) + '" '
+                        + 'data-end-min="' + Math.round(realEndMin) + '" '
                         + 'style="top:' + topPx + 'px;height:' + heightPx + 'px;'
                         + 'left:calc(' + leftPct.toFixed(2) + '% + 4px);'
                         + 'width:calc(' + widthPct.toFixed(2) + '% - 8px);'
@@ -2634,10 +2648,27 @@
             }
         });
 
+        var afTimePicker = null;
+        if (window.MaposTimePicker && document.getElementById('afEvTimePickerMount')) {
+            afTimePicker = window.MaposTimePicker.mount({
+                container: '#afEvTimePickerMount',
+                startDate: '#afEvDataInicio',
+                startTime: '#afEvHoraInicio',
+                endDate: '#afEvDataFim',
+                endTime: '#afEvHoraFim',
+                allDay: '#afEvDiaInteiro',
+                chips: [15, 30, 60, 90, 120],
+                onChange: function () {
+                    syncModalEventoConcluirBtn();
+                }
+            });
+        }
+
         function updateDuracaoPreview() {
             if ($('#afEvDiaInteiro').is(':checked')) {
                 $('#afEvDuracaoPreview').val('Dia inteiro');
                 $('#afEvHoraInicio, #afEvHoraFim').prop('disabled', true);
+                if (afTimePicker) afTimePicker.syncFromInputs();
                 return;
             }
             $('#afEvHoraInicio, #afEvHoraFim').prop('disabled', false);
@@ -2653,6 +2684,7 @@
             }
             var diff = mFim - mIni;
             $('#afEvDuracaoPreview').val(diff > 0 ? formatDur(diff) : 'Inválido');
+            if (afTimePicker) afTimePicker.syncFromInputs();
         }
 
         $('#afEvHoraInicio, #afEvHoraFim, #afEvDataFim, #afEvDiaInteiro').on('change input', function () {
@@ -2835,11 +2867,13 @@
             if (fl && fl.tipo_rotulo === 'permanencia') {
                 $('#afEvLblHoraIni').text('Hora Chegada');
                 $('#afEvLblHoraFim').text('Hora Saída');
+                if (afTimePicker) afTimePicker.setMode('permanencia');
                 $('#afEvOsWrap').hide();
                 setLinkedOs(null);
             } else {
                 $('#afEvLblHoraIni').text('Hora Início');
                 $('#afEvLblHoraFim').text('Hora Término');
+                if (afTimePicker) afTimePicker.setMode('default');
                 $('#afEvOsWrap').show();
             }
             syncModalEventoConcluirBtn();
@@ -2995,6 +3029,10 @@
             syncRecorrenciaUi();
             applyEventoFieldsByScope(false);
             updateDuracaoPreview();
+            if (afTimePicker) {
+                afTimePicker.close();
+                afTimePicker.syncFromInputs();
+            }
             $('#afModalEvento').modal('show');
         }
 

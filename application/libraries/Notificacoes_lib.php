@@ -18,6 +18,7 @@ class Notificacoes_lib
         'os',
         'estoque',
         'pedido_compra',
+        'backup',
     ];
 
     private const INTERVALOS_PERMITIDOS = [0, 120, 180, 300];
@@ -331,6 +332,7 @@ class Notificacoes_lib
             ['id' => 'os', 'perm' => 'vOs', 'titulo' => 'Ordens de Serviço', 'icone' => 'bx-wrench', 'cor' => '#334155', 'metodo' => 'coletarOs'],
             ['id' => 'estoque', 'perm' => 'vProduto', 'titulo' => 'Estoque Crítico', 'icone' => 'bx-package', 'cor' => '#c2410c', 'metodo' => 'coletarEstoque'],
             ['id' => 'pedido_compra', 'perm' => 'vPedidoCompra', 'titulo' => 'Pedidos de Clientes', 'icone' => 'bx-notepad', 'cor' => '#4338ca', 'metodo' => 'coletarPedidosCompra'],
+            ['id' => 'backup', 'perm' => 'cBackup|cSistema', 'titulo' => 'Backup', 'icone' => 'bx-cloud-download', 'cor' => '#0f766e', 'metodo' => 'coletarBackup'],
         ];
 
         foreach ($definicoes as $def) {
@@ -411,10 +413,19 @@ class Notificacoes_lib
             $this->CI->load->library('permission');
         }
 
-        return (bool) $this->CI->permission->checkPermission(
-            $this->CI->session->userdata('permissao'),
-            $chave
-        );
+        $permissao = $this->CI->session->userdata('permissao');
+        if (strpos($chave, '|') !== false) {
+            foreach (explode('|', $chave) as $part) {
+                $part = trim($part);
+                if ($part !== '' && $this->CI->permission->checkPermission($permissao, $part)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return (bool) $this->CI->permission->checkPermission($permissao, $chave);
     }
 
     private function limparTexto($texto, int $maxLen = 0): string
@@ -1258,6 +1269,67 @@ class Notificacoes_lib
             'cor' => '#4338ca',
             'url_painel' => site_url('pedido_compra?tab=pedidos'),
             'itens' => $itens,
+        ];
+    }
+
+    private function coletarBackup(): ?array
+    {
+        $this->CI->load->library('backup_auto_lib');
+        $alerta = $this->CI->backup_auto_lib->verificarAlertaAtraso();
+        if (! is_array($alerta) || empty($alerta['atrasado'])) {
+            return null;
+        }
+
+        $nuncaFeito = ! empty($alerta['nunca_feito']);
+        $horas = isset($alerta['horas']) ? (int) $alerta['horas'] : 0;
+        $dias = (int) floor($horas / 24);
+        $urgente = ! empty($alerta['urgente']);
+
+        if ($nuncaFeito) {
+            $titulo = 'Nenhum backup registrado';
+            $subtitulo = 'Nenhuma cópia salva até o momento';
+            $detalhe = 'Faça uma cópia de segurança do banco de dados.';
+            $badge = 'Sem backup';
+        } else {
+            $titulo = 'Backup do banco atrasado';
+            $ultimoFmt = ! empty($alerta['ultimo_backup_em']) ? date('d/m/Y H:i', strtotime((string) $alerta['ultimo_backup_em'])) : '-';
+            $subtitulo = 'Último em ' . $ultimoFmt;
+            $tempoTxt = $dias >= 2 ? ($dias . ' dias') : ($horas . ' horas');
+            $detalhe = 'Há ' . $tempoTxt . ' sem nova cópia de segurança.';
+            $badge = $dias >= 2 ? ('Há ' . $dias . 'd') : ('Há ' . $horas . 'h');
+        }
+
+        return [
+            'id' => 'backup',
+            'titulo' => 'Backup',
+            'icone' => 'bx-cloud-download',
+            'cor' => '#0f766e',
+            'url_painel' => site_url('mapos/configurar?tab=backup'),
+            'itens' => [
+                [
+                    'id' => 'backup_atrasado_' . date('Ymd'),
+                    'titulo' => $titulo,
+                    'subtitulo' => $subtitulo,
+                    'detalhe' => $detalhe,
+                    'badge' => $badge,
+                    'badge_tone' => $urgente ? 'danger' : 'warning',
+                    'urgente' => $urgente,
+                    'acoes' => [
+                        [
+                            'label' => 'Fazer backup',
+                            'url' => site_url('mapos/backupAutoDownload?origem=manual'),
+                            'icone' => 'bx-download',
+                            'tipo' => 'primary',
+                        ],
+                        [
+                            'label' => 'Configurar',
+                            'url' => site_url('mapos/configurar?tab=backup'),
+                            'icone' => 'bx-cog',
+                            'tipo' => 'secondary',
+                        ],
+                    ],
+                ],
+            ],
         ];
     }
 }
