@@ -587,7 +587,7 @@
                         <!--Produtos-->
                         <div class="tab-pane" id="tab3">
                             <div class="span12 well os-item-add-box" style="padding: 12px; margin-left: 0; float: none;">
-                                <form id="formProdutos" class="os-item-form-grid" action="<?php echo base_url() ?>index.php/os/adicionarProduto" method="post">
+                                <form id="formProdutos" class="os-item-form-grid" action="<?php echo site_url('os/adicionarProduto'); ?>" method="post">
                                     <div class="os-item-field os-item-field-main">
                                         <input type="hidden" name="idProduto" id="idProduto" />
                                         <input type="hidden" name="variacao_id" id="variacao_id" value="" />
@@ -694,7 +694,7 @@
                         <!--Serviços-->
                         <div class="tab-pane" id="tab4">
                             <div class="span12 well os-item-add-box" style="padding: 12px; margin-left: 0; float: none;">
-                                <form id="formServicos" class="os-item-form-grid" action="<?php echo base_url() ?>index.php/os/adicionarServico"
+                                <form id="formServicos" class="os-item-form-grid" action="<?php echo site_url('os/adicionarServico'); ?>"
                                     method="post">
                                     <div class="os-item-field os-item-field-main">
                                         <input type="hidden" name="idServico" id="idServico" />
@@ -706,7 +706,7 @@
                                     </div>
                                     <div class="os-item-field">
                                         <label for="preco_servico">Preço</label>
-                                        <input type="text" placeholder="0,00" id="preco_servico" name="preco" inputmode="numeric" />
+                                        <input type="text" placeholder="0,00" id="preco_servico" name="preco" inputmode="numeric" data-allow-zero="1" />
                                     </div>
                                     <div class="os-item-field">
                                         <label for="quantidade_servico">Qtd</label>
@@ -802,7 +802,7 @@
                                     <form id="formAnexos" enctype="multipart/form-data" action="javascript:;"
                                         accept-charset="utf-8" s method="post">
                                         <div class="span10">
-                                            <input type="hidden" name="idOsServico" id="idOsServico"
+                                            <input type="hidden" name="idOsServico" id="idOsAnexo"
                                                 value="<?php echo $result->idOs; ?>" />
                                             <label for="">Anexo</label>
                                             <input type="file" class="span12" name="userfile[]" multiple="multiple"
@@ -1943,7 +1943,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
                 $('#btn-cancelar-faturar').trigger('click');
                 $.ajax({
                     type: "POST",
-                    url: "<?php echo base_url(); ?>index.php/os/faturar",
+                    url: "<?php echo site_url('os/faturar'); ?>",
                     data: dados,
                     dataType: 'json',
                     success: function (data) {
@@ -1966,7 +1966,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
 
         var selectedProdutoOsLabel = '';
         $("#produto").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteProduto",
+            source: "<?php echo site_url('os/autoCompleteProduto'); ?>",
             minLength: 2,
             select: function (event, ui) {
                 $("#codDeBarra").val(ui.item.codbar);
@@ -1989,7 +1989,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
 
         var selectedServicoOsLabel = '';
         $("#servico").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteServico",
+            source: "<?php echo site_url('os/autoCompleteServico'); ?>",
             minLength: 2,
             select: function (event, ui) {
                 $("#idServico").val(ui.item.id);
@@ -2027,7 +2027,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
             }
         });
         $("#cliente").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteCliente",
+            source: "<?php echo site_url('os/autoCompleteCliente'); ?>",
             minLength: 2,
             select: function (event, ui) {
                 $("#clientes_id").val(ui.item.id);
@@ -2049,7 +2049,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
         });
 
         $("#tecnico").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteUsuario",
+            source: "<?php echo site_url('os/autoCompleteUsuario'); ?>",
             minLength: 2,
             select: function (event, ui) {
                 $("#usuarios_id").val(ui.item.id);
@@ -2057,7 +2057,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
         });
 
         $("#termoGarantia").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteTermoGarantia",
+            source: "<?php echo site_url('os/autoCompleteTermoGarantia'); ?>",
             minLength: 1,
             select: function (event, ui) {
                 if (ui.item.id) {
@@ -2156,7 +2156,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
                     $("#divProdutos").html("<div class='progress progress-info progress-striped active'><div class='bar' style='width: 100%'></div></div>");
                     $.ajax({
                         type: "POST",
-                        url: "<?php echo base_url(); ?>index.php/os/adicionarProduto",
+                        url: "<?php echo site_url('os/adicionarProduto'); ?>",
                         data: dados,
                         dataType: 'json',
                         success: function (data) {
@@ -2238,7 +2238,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
                 $("#divServicos").html("<div class='progress progress-info progress-striped active'><div class='bar' style='width: 100%'></div></div>");
                 $.ajax({
                     type: "POST",
-                    url: "<?php echo base_url(); ?>index.php/os/adicionarServico",
+                    url: "<?php echo site_url('os/adicionarServico'); ?>",
                     data: dados,
                     dataType: 'json',
                     success: function (data) {
@@ -2297,7 +2297,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
 
                 $.ajax({
                     type: "POST",
-                    url: "<?php echo base_url(); ?>index.php/os/adicionarAnotacao",
+                    url: "<?php echo site_url('os/adicionarAnotacao'); ?>",
                     data: dados,
                     dataType: 'json',
                     success: function (data) {
@@ -2328,7 +2328,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
                 $("#divAnexos").html("<div class='progress progress-info progress-striped active'><div class='bar' style='width: 100%'></div></div>");
                 $.ajax({
                     type: "POST",
-                    url: "<?php echo base_url(); ?>index.php/os/anexar",
+                    url: "<?php echo site_url('os/anexar'); ?>",
                     data: dados,
                     mimeType: "multipart/form-data",
                     contentType: false,
@@ -2362,7 +2362,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
                 $("#divProdutos").html("<div class='progress progress-info progress-striped active'><div class='bar' style='width: 100%'></div></div>");
                 $.ajax({
                     type: "POST",
-                    url: "<?php echo base_url(); ?>index.php/os/excluirProduto",
+                    url: "<?php echo site_url('os/excluirProduto'); ?>",
                     data: "idProduto=" + idProduto + "&quantidade=" + quantidade + "&produto=" + produto + "&idOs=" + idOS,
                     dataType: 'json',
                     success: function (data) {
@@ -2393,7 +2393,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
                 $("#divServicos").html("<div class='progress progress-info progress-striped active'><div class='bar' style='width: 100%'></div></div>");
                 $.ajax({
                     type: "POST",
-                    url: "<?php echo base_url(); ?>index.php/os/excluirServico",
+                    url: "<?php echo site_url('os/excluirServico'); ?>",
                     data: "idServico=" + idServico + "&idOs=" + idOS,
                     dataType: 'json',
                     success: function (data) {
@@ -2643,11 +2643,11 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
             event.preventDefault();
             var link = $(this).attr('link');
             var id = $(this).attr('imagem');
-            var url = '<?php echo base_url(); ?>index.php/os/excluirAnexo/';
+            var url = '<?php echo site_url('os/excluirAnexo'); ?>/';
             $("#div-visualizar-anexo").html('<img src="' + link + '" alt="">');
             $("#excluir-anexo").attr('link', url + id);
 
-            $("#download").attr('href', "<?php echo base_url(); ?>index.php/os/downloadanexo/" + id);
+            $("#download").attr('href', "<?php echo site_url('os/downloadanexo'); ?>/" + id);
 
         });
 
@@ -2685,7 +2685,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
                 $("#divAnotacoes").html("<div class='progress progress-info progress-striped active'><div class='bar' style='width: 100%'></div></div>");
                 $.ajax({
                     type: "POST",
-                    url: "<?php echo base_url(); ?>index.php/os/excluirAnotacao",
+                    url: "<?php echo site_url('os/excluirAnotacao'); ?>",
                     data: "idAnotacao=" + idAnotacao + "&idOs=" + idOS,
                     dataType: 'json',
                     success: function (data) {

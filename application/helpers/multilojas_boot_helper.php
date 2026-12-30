@@ -537,6 +537,61 @@ if (! function_exists('multilojas_resolver_loja_ativa')) {
             return $lojaUrl;
         }
 
+        // 2.5) Isolamento explícito por aba/requisição (Header X-Mapos-Loja-Id e fallback Referer em POST/XHR)
+        $primeiroSegCtx = multilojas_primeiro_segmento_uri($srv);
+        $isTrocaLojaRoute = ($primeiroSegCtx === 'multilojas');
+        if (! $isTrocaLojaRoute) {
+            $hdrLojaRaw = trim((string) ($srv['HTTP_X_MAPOS_LOJA_ID'] ?? ''));
+            if ($hdrLojaRaw !== '' && ctype_digit($hdrLojaRaw)) {
+                $hdrLojaId = (int) $hdrLojaRaw;
+                if ($hdrLojaId > 0 && isset($lojas[$hdrLojaId]) && ! empty($lojas[$hdrLojaId]['ativo'])) {
+                    $lojaHdr = $lojas[$hdrLojaId];
+                    $lojaHdr['resolved_by'] = 'header';
+                    $lojaHdr['multilojas_ativo'] = 1;
+                    if ($server === null) {
+                        $resolved = $lojaHdr;
+                    }
+
+                    return $lojaHdr;
+                }
+            }
+
+            $reqMethod = strtoupper((string) ($srv['REQUEST_METHOD'] ?? 'GET'));
+            $isXhr = strtolower((string) ($srv['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+            if ((! in_array($reqMethod, ['GET', 'HEAD', 'OPTIONS'], true) || $isXhr) && ! empty($srv['HTTP_REFERER'])) {
+                $refParts = @parse_url((string) $srv['HTTP_REFERER']);
+                $refHostRaw = trim((string) ($refParts['host'] ?? ''));
+                $refHost = function_exists('vitrine_normalizar_host')
+                    ? vitrine_normalizar_host($refHostRaw)
+                    : strtolower($refHostRaw);
+                if ($refHost !== '' && $reqHost !== '' && $refHost === $reqHost) {
+                    $refRel = (string) ($refParts['path'] ?? '');
+                    $scriptNameRef = str_replace('\\', '/', (string) ($srv['SCRIPT_NAME'] ?? ''));
+                    $posIdxRef = strpos($scriptNameRef, '/index.php');
+                    $baseDirRef = $posIdxRef !== false ? substr($scriptNameRef, 0, $posIdxRef) : rtrim(dirname($scriptNameRef), '/');
+                    if ($baseDirRef === '/' || $baseDirRef === '.') {
+                        $baseDirRef = '';
+                    }
+                    if ($baseDirRef !== '' && strpos($refRel, $baseDirRef) === 0) {
+                        $refRel = substr($refRel, strlen($baseDirRef));
+                    }
+                    if (preg_match('#^/(?:index\.php/)?(\d+)(?:/|$)#i', $refRel, $refM)) {
+                        $refLojaId = (int) $refM[1];
+                        if ($refLojaId > 0 && isset($lojas[$refLojaId]) && ! empty($lojas[$refLojaId]['ativo'])) {
+                            $lojaRef = $lojas[$refLojaId];
+                            $lojaRef['resolved_by'] = 'referer';
+                            $lojaRef['multilojas_ativo'] = 1;
+                            if ($server === null) {
+                                $resolved = $lojaRef;
+                            }
+
+                            return $lojaRef;
+                        }
+                    }
+                }
+            }
+        }
+
         // 3) Parâmetro público ?u=<slug|id> apenas em rotas públicas (WhatsApp / links de cliente)
         $uParam = isset($_GET['u']) ? trim((string) $_GET['u']) : '';
         if ($uParam !== '') {

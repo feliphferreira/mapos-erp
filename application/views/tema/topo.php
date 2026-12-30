@@ -14,6 +14,8 @@ $appTitle = ! empty($configuration['app_name']) ? (string) $configuration['app_n
   <meta name="csrf-token-name" content="<?= config_item("csrf_token_name") ?>">
   <meta name="csrf-cookie-name" content="<?= config_item("csrf_cookie_name") ?>">
   <meta name="mapos-keepalive-url" content="<?= site_url('mapos/manterSessao'); ?>">
+  <meta name="mapos-loja-id" content="<?= function_exists('multilojas_loja_atual_id') ? (int) multilojas_loja_atual_id() : 1; ?>">
+  <meta name="mapos-site-url" content="<?= htmlspecialchars(rtrim(site_url(), '/') . '/', ENT_QUOTES, 'UTF-8'); ?>">
   <meta name="mapos-login-date" content="<?= htmlspecialchars((string) ($this->session->userdata('login_data') ?: date('Y-m-d')), ENT_QUOTES, 'UTF-8'); ?>">
   <meta name="mapos-zxing-url" content="<?= base_url('assets/js/zxing-browser.min.js?v=' . (@filemtime(FCPATH . 'assets/js/zxing-browser.min.js') ?: '1')); ?>">
   <?php if ($isPdvPage) : ?>

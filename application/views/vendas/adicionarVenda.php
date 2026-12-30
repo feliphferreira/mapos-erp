@@ -425,7 +425,7 @@ $consumidorFinal = $consumidorFinal ?? ['id' => 0, 'nome' => 'Consumidor Final']
 
                                     <div class="venda-form-actions">
                                         <button class="button btn btn-success" id="btnContinuar"><span class="button__icon"><i class='bx bx-chevrons-right'></i></span><span class="button__text2">Salvar e Continuar</span></button>
-                                        <a href="<?php echo base_url() ?>index.php/vendas" class="button btn btn-mini btn-warning"><span class="button__icon"><i class="bx bx-undo"></i></span> <span class="button__text2">Voltar</span></a>
+                                        <a href="<?php echo site_url('vendas'); ?>" class="button btn btn-mini btn-warning"><span class="button__icon"><i class="bx bx-undo"></i></span> <span class="button__text2">Voltar</span></a>
                                     </div>
                                 </form>
                             </div>
@@ -468,7 +468,7 @@ $consumidorFinal = $consumidorFinal ?? ['id' => 0, 'nome' => 'Consumidor Final']
         });
 
         $("#cliente").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/vendas/autoCompleteCliente",
+            source: "<?php echo site_url('vendas/autoCompleteCliente'); ?>",
             minLength: 1,
             select: function(event, ui) {
                 $("#clientes_id").val(ui.item.id);
@@ -485,7 +485,7 @@ $consumidorFinal = $consumidorFinal ?? ['id' => 0, 'nome' => 'Consumidor Final']
         $('#status').on('change', atualizarResumoNovaVenda);
 
         $("#tecnico").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/vendas/autoCompleteUsuario",
+            source: "<?php echo site_url('vendas/autoCompleteUsuario'); ?>",
             minLength: 1,
             select: function(event, ui) {
                 $("#usuarios_id").val(ui.item.id);
@@ -494,7 +494,7 @@ $consumidorFinal = $consumidorFinal ?? ['id' => 0, 'nome' => 'Consumidor Final']
 
         var selectedProdutoNovaLabel = '';
         $("#produto").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteProdutoSaida",
+            source: "<?php echo site_url('os/autoCompleteProdutoSaida'); ?>",
             minLength: 2,
             select: function(event, ui) {
                 $("#idProduto").val(ui.item.id);

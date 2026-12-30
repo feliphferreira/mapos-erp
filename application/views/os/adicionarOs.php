@@ -277,7 +277,7 @@
                                         <button class="button btn btn-success" id="btnContinuar">
                                             <span class="button__icon"><i class='bx bx-chevrons-right'></i></span><span class="button__text2">Continuar</span>
                                         </button>
-                                        <a href="<?php echo base_url() ?>index.php/os" class="button btn btn-mini btn-warning">
+                                        <a href="<?php echo site_url('os'); ?>" class="button btn btn-mini btn-warning">
                                             <span class="button__icon"><i class="bx bx-undo"></i></span><span class="button__text2">Voltar</span>
                                         </a>
                                     </div>
@@ -303,7 +303,7 @@
             }
         });
         $("#cliente").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteCliente",
+            source: "<?php echo site_url('os/autoCompleteCliente'); ?>",
             minLength: 1,
             select: function(event, ui) {
                 $("#clientes_id").val(ui.item.id);
@@ -315,14 +315,14 @@
             }
         });
         $("#tecnico").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteUsuario",
+            source: "<?php echo site_url('os/autoCompleteUsuario'); ?>",
             minLength: 1,
             select: function(event, ui) {
                 $("#usuarios_id").val(ui.item.id);
             }
         });
         $("#termoGarantia").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteTermoGarantia",
+            source: "<?php echo site_url('os/autoCompleteTermoGarantia'); ?>",
             minLength: 1,
             select: function(event, ui) {
                 $("#garantias_id").val(ui.item.id);

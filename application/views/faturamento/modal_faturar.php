@@ -947,7 +947,9 @@ $fatMaqCfg = Faturamento_lib::getConfigTaxasMaquininha($this->db);
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 7px 11px;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding: 6px 10px;
         background: #ffedd5;
         border-bottom: 1px solid #fed7aa;
         font-size: 11px;
@@ -955,6 +957,81 @@ $fatMaqCfg = Faturamento_lib::getConfigTaxasMaquininha($this->db);
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: #9a3412;
+    }
+    .fat-parcelas-head-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        flex-wrap: nowrap;
+    }
+    .fat-mini-chips {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 5px;
+        flex-wrap: nowrap;
+    }
+    .fat-mini-chip {
+        flex: 1 1 0;
+        min-width: 0;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: 6px;
+        border: 1px solid #fdba74;
+        background: #ffffff;
+        color: #9a3412;
+        font-size: 10.5px;
+        font-weight: 700;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        white-space: nowrap;
+        cursor: pointer;
+        font-family: inherit;
+        transition: background-color 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+    }
+    .fat-mini-chip:hover {
+        background: #ffedd5;
+        border-color: #fb923c;
+    }
+    .fat-mini-chip.is-active {
+        background: #0f172a;
+        border-color: #0f172a;
+        color: #ffffff;
+    }
+    .fat-parc-quick-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+    }
+    .fat-parc-quick {
+        height: 20px;
+        padding: 0 7px;
+        border-radius: 999px;
+        border: 1px solid #fdba74;
+        background: #ffffff;
+        color: #9a3412;
+        font-size: 10.5px;
+        font-weight: 800;
+        line-height: 1;
+        text-transform: none;
+        letter-spacing: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-family: inherit;
+        transition: background-color 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+    }
+    .fat-parc-quick:hover {
+        background: #fed7aa;
+    }
+    .fat-parc-quick.is-active {
+        background: #0f172a;
+        border-color: #0f172a;
+        color: #ffffff;
     }
     .fat-parcelas-prev {
         flex: 1 1 0;
@@ -1586,6 +1663,26 @@ $fatMaqCfg = Faturamento_lib::getConfigTaxasMaquininha($this->db);
         border-bottom-color: rgba(251, 146, 60, 0.35) !important;
         color: #fed7aa !important;
     }
+    #modal-faturar.fat-dark .fat-mini-chip,
+    html.mapos-theme-dark #modal-faturar .fat-mini-chip,
+    body.dark #modal-faturar .fat-mini-chip,
+    #modal-faturar.fat-dark .fat-parc-quick,
+    html.mapos-theme-dark #modal-faturar .fat-parc-quick,
+    body.dark #modal-faturar .fat-parc-quick {
+        background: #1e2433 !important;
+        border-color: rgba(251, 146, 60, 0.45) !important;
+        color: #fed7aa !important;
+    }
+    #modal-faturar.fat-dark .fat-mini-chip.is-active,
+    html.mapos-theme-dark #modal-faturar .fat-mini-chip.is-active,
+    body.dark #modal-faturar .fat-mini-chip.is-active,
+    #modal-faturar.fat-dark .fat-parc-quick.is-active,
+    html.mapos-theme-dark #modal-faturar .fat-parc-quick.is-active,
+    body.dark #modal-faturar .fat-parc-quick.is-active {
+        background: #38bdf8 !important;
+        border-color: #38bdf8 !important;
+        color: #0f172a !important;
+    }
     #modal-faturar.fat-dark .fat-parcelas-prev > div,
     html.mapos-theme-dark #modal-faturar .fat-parcelas-prev > div,
     body.dark #modal-faturar .fat-parcelas-prev > div {
@@ -1901,6 +1998,12 @@ $fatMaqCfg = Faturamento_lib::getConfigTaxasMaquininha($this->db);
                                 <div>
                                     <label for="fat-pend-venc" id="fat-pend-venc-label">Data de Vencimento</label>
                                     <input type="date" name="pend_vencimento" id="fat-pend-venc" value="<?= date('Y-m-d') ?>">
+                                    <div class="fat-mini-chips" role="group" aria-label="Atalhos de vencimento">
+                                        <button type="button" class="fat-mini-chip" data-pend-venc-days="0">Hoje</button>
+                                        <button type="button" class="fat-mini-chip" data-pend-venc-days="7">+7d</button>
+                                        <button type="button" class="fat-mini-chip" data-pend-venc-days="15">+15d</button>
+                                        <button type="button" class="fat-mini-chip" data-pend-venc-days="30">+30d</button>
+                                    </div>
                                 </div>
                                 <div>
                                     <label for="fat-pend-forma">Forma prevista</label>
@@ -1933,7 +2036,15 @@ $fatMaqCfg = Faturamento_lib::getConfigTaxasMaquininha($this->db);
 
                         <div class="fat-parcelas-wrap" id="fat-parcelas-wrap">
                             <div class="fat-parcelas-head">
-                                <span>Cronograma</span>
+                                <span class="fat-parcelas-head-left">
+                                    <span>Cronograma</span>
+                                    <span class="fat-parc-quick-group" role="group" aria-label="Atalhos de parcelas">
+                                        <button type="button" class="fat-parc-quick" data-pend-parc="2">2x</button>
+                                        <button type="button" class="fat-parc-quick" data-pend-parc="3">3x</button>
+                                        <button type="button" class="fat-parc-quick" data-pend-parc="6">6x</button>
+                                        <button type="button" class="fat-parc-quick" data-pend-parc="12">12x</button>
+                                    </span>
+                                </span>
                                 <span id="fat-parcelas-count">2x</span>
                             </div>
                             <div class="fat-parcelas-prev" id="fat-parcelas-prev"></div>
@@ -2631,6 +2742,14 @@ $fatMaqCfg = Faturamento_lib::getConfigTaxasMaquininha($this->db);
             var pvp = pendVencVal.split('-');
             pendVencLabel = pvp.length === 3 ? (pvp[2] + '/' + pvp[1]) : pendVencVal;
         }
+        $m.find('.fat-mini-chip[data-pend-venc-days]').each(function () {
+            var offset = parseInt($(this).attr('data-pend-venc-days'), 10) || 0;
+            $(this).toggleClass('is-active', pendVencVal === getHojeIso(offset));
+        });
+        $m.find('.fat-parc-quick[data-pend-parc]').each(function () {
+            var nQuick = parseInt($(this).attr('data-pend-parc'), 10) || 0;
+            $(this).toggleClass('is-active', parcelado && qtdPendParc === nQuick);
+        });
         var $tabReceber = $('#fat-tab-btn-receber');
         if (pend > 0.004) {
             $tabReceber.addClass('is-pending');
@@ -2789,6 +2908,21 @@ $fatMaqCfg = Faturamento_lib::getConfigTaxasMaquininha($this->db);
     });
     $m.on('click', '#fat-btn-data-ontem', function () {
         $('#fat-data-pagamento').val(getHojeIso(-1));
+        atualizar();
+    });
+
+    // Atalhos rápidos de vencimento e parcelas na aba A receber
+    $m.on('click', '.fat-mini-chip[data-pend-venc-days]', function () {
+        var offset = parseInt($(this).attr('data-pend-venc-days'), 10) || 0;
+        $('#fat-pend-venc').val(getHojeIso(offset));
+        atualizar();
+    });
+    $m.on('click', '.fat-parc-quick[data-pend-parc]', function () {
+        var qtd = parseInt($(this).attr('data-pend-parc'), 10) || 2;
+        $('input[name=pend_modo][value="parcelado"]').prop('checked', true);
+        $('.fat-seg label').removeClass('active');
+        $('input[name=pend_modo]:checked').closest('label').addClass('active');
+        $('#fat-pend-parcelas').val(String(qtd));
         atualizar();
     });
 

@@ -1223,7 +1223,13 @@ class Vendas extends MY_Controller
             $variacaoId = (int) $this->input->post('variacao_id');
             $variacaoNome = trim((string) $this->input->post('variacao_nome'));
             $prodObj = $this->produtos_model->getById((int) $produto);
-            $precoCompraItem = $prodObj ? (float) ($prodObj->precoCompra ?? 0) : null;
+            if (! $prodObj) {
+                return $this->output
+                    ->set_content_type('application/json')
+                    ->set_status_header(422)
+                    ->set_output(json_encode(['result' => false, 'messages' => 'Produto não encontrado nesta unidade. Recarregue a página e tente novamente.']));
+            }
+            $precoCompraItem = (float) ($prodObj->precoCompra ?? 0);
 
             if ($variacaoId > 0) {
                 $varObj = $this->produtos_model->getVariacaoById($variacaoId);
@@ -1252,6 +1258,12 @@ class Vendas extends MY_Controller
             ];
 
             $venda = $this->vendas_model->getById($idVenda);
+            if (! $venda) {
+                return $this->output
+                    ->set_content_type('application/json')
+                    ->set_status_header(422)
+                    ->set_output(json_encode(['result' => false, 'messages' => 'Venda #' . (int) $idVenda . ' não encontrada nesta unidade. Recarregue a página e tente novamente.']));
+            }
 
             if ($this->vendas_model->add('itens_de_vendas', $data) == true) {
 
@@ -1285,8 +1297,10 @@ class Vendas extends MY_Controller
     public function excluirProduto()
     {
         if (!$this->permission->checkPermission($this->session->userdata('permissao'), 'eVenda')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para editar Vendas.');
-            redirect(base_url());
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_status_header(403)
+                ->set_output(json_encode(['result' => false, 'messages' => 'Você não tem permissão para editar Vendas.']));
         }
 
         $this->load->library('form_validation');

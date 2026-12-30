@@ -1228,7 +1228,13 @@ class Os extends MY_Controller
         $variacaoId = (int) $this->input->post('variacao_id');
         $variacaoNome = trim((string) $this->input->post('variacao_nome'));
         $prodObj = $this->produtos_model->getById((int) $produto);
-        $precoCompraItem = $prodObj ? (float) ($prodObj->precoCompra ?? 0) : null;
+        if (! $prodObj) {
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_status_header(422)
+                ->set_output(json_encode(['result' => false, 'messages' => 'Produto não encontrado nesta unidade. Recarregue a página e tente novamente.']));
+        }
+        $precoCompraItem = (float) ($prodObj->precoCompra ?? 0);
 
         if ($variacaoId > 0) {
             $varObj = $this->produtos_model->getVariacaoById($variacaoId);
@@ -1261,11 +1267,13 @@ class Os extends MY_Controller
             'preco_compra' => $precoCompraItem,
         ];
 
-        $id = $this->input->post('idOsProduto');
+        $id = (int) $this->input->post('idOsProduto');
         $os = $this->os_model->getById($id);
         if ($os == null) {
-            $this->session->set_flashdata('error', 'Erro ao tentar inserir produto na OS.');
-            redirect(base_url() . 'index.php/os/gerenciar/');
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_status_header(404)
+                ->set_output(json_encode(['result' => false, 'messages' => 'Ordem de Serviço não encontrada nesta unidade. Recarregue a página e tente novamente.']));
         }
 
         if ($this->os_model->add('produtos_os', $data) == true) {
@@ -1310,12 +1318,14 @@ class Os extends MY_Controller
             return;
         }
         $id = $this->input->post('idProduto');
-        $idOs = $this->input->post('idOs');
+        $idOs = (int) $this->input->post('idOs');
 
         $os = $this->os_model->getById($idOs);
         if ($os == null) {
-            $this->session->set_flashdata('error', 'Erro ao tentar excluir produto na OS.');
-            redirect(base_url() . 'index.php/os/gerenciar/');
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_status_header(404)
+                ->set_output(json_encode(['result' => false, 'messages' => 'Ordem de Serviço não encontrada nesta unidade.']));
         }
 
         $itemOs = $this->db->select('variacao_id, variacao_nome')->where('idProdutos_os', $id)->limit(1)->get('produtos_os')->row();
@@ -1450,12 +1460,26 @@ class Os extends MY_Controller
             : null;
         $servNome = html_entity_decode((string) ($servObj->nome ?? $this->input->post('servico')), ENT_QUOTES, 'UTF-8');
 
+        $idOsServico = (int) $this->input->post('idOsServico');
+        $osExiste = $idOsServico > 0
+            ? $this->db->select('idOs')->where('idOs', $idOsServico)->limit(1)->get('os')->row()
+            : null;
+        if (! $osExiste) {
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_status_header(422)
+                ->set_output(json_encode([
+                    'result' => false,
+                    'messages' => 'Ordem de Serviço #' . $idOsServico . ' não encontrada nesta unidade. Recarregue a página e tente novamente.',
+                ]));
+        }
+
         $data = [
             'servicos_id' => $servicoId,
             'quantidade' => $quantidade,
             'preco' => $preco,
             'preco_custo' => $custoServ,
-            'os_id' => $this->input->post('idOsServico'),
+            'os_id' => $idOsServico,
             'subTotal' => $descItemCalc['subTotal'],
             'desconto' => $descItemCalc['desconto'],
             'tipo_desconto' => $descItemCalc['tipo_desconto'],
@@ -1465,22 +1489,22 @@ class Os extends MY_Controller
         }
 
         if ($this->os_model->add('servicos_os', $data) == true) {
-            log_info('Adicionou serviço a uma OS. ID (OS): ' . $this->input->post('idOsServico'));
+            log_info('Adicionou serviço a uma OS. ID (OS): ' . $idOsServico);
 
-            $osServico = $this->os_model->getById($this->input->post('idOsServico'));
+            $osServico = $this->os_model->getById($idOsServico);
             if ($osServico && strtolower($osServico->status) == 'cancelado') {
-                $this->debitarEstoque($this->input->post('idOsServico'));
+                $this->debitarEstoque($idOsServico);
                 $this->db->set('status', 'Aberto');
             }
 
             $this->db->set('desconto', 0.00);
             $this->db->set('valor_desconto', 0.00);
             $this->db->set('tipo_desconto', null);
-            $this->db->where('idOs', $this->input->post('idOsServico'));
+            $this->db->where('idOs', $idOsServico);
             $this->db->update('os');
 
             $this->load->model('vendedores_model');
-            $this->vendedores_model->sincronizarObservacaoComissao('os', (int) $this->input->post('idOsServico'), null, ! isset($this->data['configuration']['comissao_abater_lucro']) || ! empty($this->data['configuration']['comissao_abater_lucro']));
+            $this->vendedores_model->sincronizarObservacaoComissao('os', $idOsServico, null, ! isset($this->data['configuration']['comissao_abater_lucro']) || ! empty($this->data['configuration']['comissao_abater_lucro']));
 
             return $this->output
                 ->set_content_type('application/json')

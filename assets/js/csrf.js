@@ -40,7 +40,8 @@ function maposHandleAuthExpired(redirectUrl, message) {
         return;
     }
     window.__maposAuthRedirecting = true;
-    var target = redirectUrl || ((window.BaseUrl || '/') + 'index.php/login');
+    var metaSiteUrl = (typeof $ === 'function') ? ($('meta[name="mapos-site-url"]').attr('content') || '') : '';
+    var target = redirectUrl || (metaSiteUrl ? (metaSiteUrl + 'login') : ((window.BaseUrl || '/') + 'index.php/login'));
     var toastMsg = message || 'Sua sessão expirou. Redirecionando para o login...';
     if (window.showMaposToast) {
         window.showMaposToast(toastMsg, 'warning', 2400);
@@ -53,12 +54,37 @@ function maposHandleAuthExpired(redirectUrl, message) {
 $(document).ready(function () {
     var csrfTokenName = $('meta[name="csrf-token-name"]').attr('content');
     var csrfCookieName = $('meta[name="csrf-cookie-name"]').attr('content');
+    var maposLojaId = parseInt($('meta[name="mapos-loja-id"]').attr('content') || '1', 10) || 1;
 
     setCsrfTokenInAllForms(csrfTokenName, csrfCookieName);
+
+    function isSameOriginAjaxUrl(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== 'string') {
+            return true;
+        }
+        if (/^https?:\/\//i.test(rawUrl)) {
+            try {
+                return new URL(rawUrl, window.location.href).origin === window.location.origin;
+            } catch (e) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     $.ajaxSetup({
         credentials: 'include',
         beforeSend: function (jqXHR, settings) {
+            if (settings && typeof settings.url === 'string' && isSameOriginAjaxUrl(settings.url)) {
+                if (maposLojaId > 1) {
+                    settings.url = settings.url.replace(/\/index\.php\/(?!\d+(?:\/|$)|multilojas(?:\/|$))/i, '/index.php/' + maposLojaId + '/');
+                }
+                if (maposLojaId > 0 && jqXHR && typeof jqXHR.setRequestHeader === 'function') {
+                    try {
+                        jqXHR.setRequestHeader('X-Mapos-Loja-Id', String(maposLojaId));
+                    } catch (eHdr) {}
+                }
+            }
             var method = String((settings && (settings.type || settings.method)) || 'GET').toUpperCase();
             if (!csrfTokenName || !csrfCookieName || method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
                 return true;

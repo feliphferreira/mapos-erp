@@ -442,7 +442,7 @@
                                 </div>
                             </div>
                             <div class="span12 well venda-item-add-box" style="padding: 12px; margin-left: 0; float: none;">
-                                <form id="formProdutos" class="venda-item-form-grid" action="<?php echo base_url(); ?>index.php/vendas/adicionarProduto" method="post">
+                                <form id="formProdutos" class="venda-item-form-grid" action="<?php echo site_url('vendas/adicionarProduto'); ?>" method="post">
                                     <div class="venda-item-field venda-item-field-main">
                                         <input type="hidden" name="idProduto" id="idProduto" />
                                         <input type="hidden" name="variacao_id" id="variacao_id" value="" />
@@ -773,7 +773,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
         }
         var selectedProdutoVendaLabel = '';
         $("#produto").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteProdutoSaida",
+            source: "<?php echo site_url('os/autoCompleteProdutoSaida'); ?>",
             minLength: 2,
             select: function(event, ui) {
                 $("#idProduto").val(ui.item.id);
@@ -817,7 +817,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
             }
         });
         $("#cliente").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteCliente",
+            source: "<?php echo site_url('os/autoCompleteCliente'); ?>",
             minLength: 2,
             select: function(event, ui) {
                 $("#clientes_id").val(ui.item.id);
@@ -831,7 +831,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
             }
         });
         $("#tecnico").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteUsuario",
+            source: "<?php echo site_url('os/autoCompleteUsuario'); ?>",
             minLength: 2,
             select: function(event, ui) {
                 $("#usuarios_id").val(ui.item.id);
@@ -908,7 +908,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
                     $("#divProdutos").html("<div class='progress progress-info progress-striped active'><div class='bar' style='width: 100%'></div></div>");
                     $.ajax({
                         type: "POST",
-                        url: "<?php echo base_url(); ?>index.php/vendas/adicionarProduto",
+                        url: "<?php echo site_url('vendas/adicionarProduto'); ?>",
                         data: dados,
                         dataType: 'json',
                         success: function(data) {
@@ -960,7 +960,7 @@ $this->load->view('faturamento/modal_faturar', ['fat' => $fat]);
                 $("#divProdutos").html("<div class='progress progress-info progress-striped active'><div class='bar' style='width: 100%'></div></div>");
                 $.ajax({
                     type: "POST",
-                    url: "<?php echo base_url(); ?>index.php/vendas/excluirProduto",
+                    url: "<?php echo site_url('vendas/excluirProduto'); ?>",
                     data: "idProduto=" + idProduto + "&idVendas=" + <?= $result->idVendas ?> + "&quantidade=" + quantidade + "&produto=" + produto,
                     dataType: 'json',
                     success: function(data) {
