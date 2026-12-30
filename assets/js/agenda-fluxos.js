@@ -2636,6 +2636,48 @@
             updateDuracaoPreview();
         });
 
+        function setEvModalTab(tabName) {
+            var tab = tabName || 'principal';
+            if (tab === 'calendario' && window.innerWidth > 760) {
+                tab = 'principal';
+            }
+            var $form = $('#afFormEvento');
+            $form.attr('data-ev-active', tab);
+            var paneTarget = (tab === 'extras') ? 'extras' : 'principal';
+            $form.find('.af-ev-pane').removeClass('is-active');
+            $form.find('.af-ev-pane[data-ev-pane="' + paneTarget + '"]').addClass('is-active');
+            var $bar = $('#afEvTabsBar');
+            $bar.find('.af-ev-tab-btn').removeClass('is-active').attr('aria-selected', 'false');
+            var $active = $bar.find('.af-ev-tab-btn[data-ev-tab="' + tab + '"]').addClass('is-active').attr('aria-selected', 'true');
+            if ($bar.length && $active.length) {
+                var barEl = $bar[0];
+                var actEl = $active[0];
+                var targetLeft = Math.max(0, actEl.offsetLeft - (barEl.clientWidth - actEl.offsetWidth) / 2);
+                barEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
+            }
+        }
+
+        function syncEvExtrasDot() {
+            var hasRec = ($('#afEvRecTipo').val() || 'nenhuma') !== 'nenhuma' || $('#afEvIsRecorrente').val() === '1';
+            var hasDesc = String($('#afEvDescricao').val() || '').trim().length > 0;
+            $('#afEvExtrasDot').toggle(hasRec || hasDesc);
+        }
+
+        function updateMaposVhVar() {
+            var h = (window.visualViewport && window.visualViewport.height) ? window.visualViewport.height : window.innerHeight;
+            document.documentElement.style.setProperty('--mapos-vh', Math.round(h) + 'px');
+        }
+        updateMaposVhVar();
+        window.addEventListener('resize', updateMaposVhVar);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', updateMaposVhVar);
+        }
+
+        $(document).on('click', '#afEvTabsBar .af-ev-tab-btn', function () {
+            setEvModalTab($(this).attr('data-ev-tab'));
+        });
+        $('#afEvRecTipo, #afEvDescricao').on('change input', syncEvExtrasDot);
+
         $('#afEvDataInicio').on('change', function () {
             var v = $(this).val();
             if (v) {
@@ -3029,6 +3071,9 @@
             syncRecorrenciaUi();
             applyEventoFieldsByScope(false);
             updateDuracaoPreview();
+            syncEvExtrasDot();
+            setEvModalTab('principal');
+            updateMaposVhVar();
             if (afTimePicker) {
                 afTimePicker.close();
                 afTimePicker.syncFromInputs();

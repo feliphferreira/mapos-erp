@@ -704,6 +704,7 @@ if ($sbTheme === 'darkorange') {
                         || $this->permission->checkPermission($sbPerm, 'cSistema');
                     $sbCadastrosItens = [
                         ['url' => 'clientes', 'icon' => 'bx bx-user', 'title' => 'Clientes / Forn.', 'tip' => 'Clientes e Fornecedores', 'active' => isset($menuClientes), 'perm' => 'vCliente'],
+                        ['url' => 'contas_pagar?tab=fornecedores', 'icon' => 'bx bx-store', 'title' => 'Fornecedores', 'tip' => 'Fornecedores', 'active' => false, 'perm' => 'vLancamento'],
                     ];
                     if ($sbPodeVendedores) {
                         $sbCadastrosItens[] = [
@@ -762,6 +763,7 @@ if ($sbTheme === 'darkorange') {
                             'tip' => 'Financeiro',
                             'items' => [
                                 ['url' => 'financeiro/lancamentos', 'icon' => 'bx bx-bar-chart-alt-2', 'title' => 'Lançamentos', 'tip' => 'Lançamentos', 'active' => isset($menuLancamentos), 'perm' => 'vLancamento'],
+                                ['url' => 'contas_pagar', 'icon' => 'bx bx-money-withdraw', 'title' => 'Contas a Pagar', 'tip' => 'Contas a Pagar', 'active' => isset($menuContasPagar), 'perm' => 'vLancamento'],
                                 ['url' => 'cobrancas/cobrancas', 'icon' => 'bx bx-dollar-circle', 'title' => 'Cobranças', 'tip' => 'Cobranças', 'active' => isset($menuCobrancas), 'perm' => 'vCobranca'],
                             ],
                         ],
@@ -1010,6 +1012,14 @@ if ($sbTheme === 'darkorange') {
                         <a class="tip-bottom" title="" href="<?= site_url('financeiro/lancamentos') ?>"><i class="bx bx-bar-chart-alt-2 iconX"></i>
                             <span class="title">Lançamentos</span>
                             <span class="title-tooltip">Lançamentos</span>
+                        </a>
+                    </li>
+                    <li class="<?php if (isset($menuContasPagar)) {
+                        echo 'active';
+                    }; ?>">
+                        <a class="tip-bottom" title="" href="<?= site_url('contas_pagar') ?>"><i class="bx bx-money-withdraw iconX"></i>
+                            <span class="title">Contas a Pagar</span>
+                            <span class="title-tooltip">Contas a Pagar</span>
                         </a>
                     </li>
                 <?php } ?>

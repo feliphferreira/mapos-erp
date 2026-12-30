@@ -2112,6 +2112,36 @@ class Mapos extends MY_Controller {
                 'keywords' => 'arquivo arquivos documentos anexos upload comprovante',
             ];
         }
+        if ($this->permission->checkPermission($permissao, 'vLancamento')) {
+            $catalogoConfig[] = [
+                'titulo' => 'Contas a Pagar',
+                'subtitulo' => 'Títulos, boletos, despesas fixas e baixas parciais',
+                'icone' => 'bx-money-withdraw',
+                'url' => site_url('contas_pagar'),
+                'keywords' => 'contas pagar despesa boleto linha digitavel fornecedor recorrencia fixa baixa parcial',
+            ];
+            $catalogoConfig[] = [
+                'titulo' => 'Despesas Fixas',
+                'subtitulo' => 'Recorrências mensais e anuais automáticas',
+                'icone' => 'bx-repeat',
+                'url' => site_url('contas_pagar?tab=recorrencias'),
+                'keywords' => 'despesas fixas recorrentes aluguel internet contador mensal anual',
+            ];
+            $catalogoConfig[] = [
+                'titulo' => 'Fornecedores',
+                'subtitulo' => 'CNPJ, PIX, prazos e histórico de pagamentos',
+                'icone' => 'bx-store',
+                'url' => site_url('contas_pagar?tab=fornecedores'),
+                'keywords' => 'fornecedor fornecedores pix cnpj ie banco prazo pagar',
+            ];
+            $catalogoConfig[] = [
+                'titulo' => 'Plano de Contas',
+                'subtitulo' => 'Categorias de despesa e centros de custo',
+                'icone' => 'bx-sitemap',
+                'url' => site_url('contas_pagar?tab=categorias'),
+                'keywords' => 'plano contas categorias centros custo dre despesa',
+            ];
+        }
         if ($this->permission->checkPermission($permissao, 'vCobranca')) {
             $catalogoConfig[] = [
                 'titulo' => 'Cobranças',

@@ -252,152 +252,173 @@ $afBtnCount = ($podeEditarAgenda ? 2 : 0) + 1 + ($afContext === 'painel' ? 1 : 0
     </div>
 </div>
 
-<!-- Modal Criar / Editar Agendamento no Fluxo -->
-<div id="afModalEvento" class="modal hide fade af-modal" tabindex="-1" role="dialog" aria-hidden="true">
+<!-- Modal Criar / Editar Agendamento no Fluxo (Zero-Scroll) -->
+<div id="afModalEvento" class="modal hide fade af-modal mapos-modal-zeroscroll af-modal-evento-zs" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-header">
         <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
-        <h4><i class="bx bx-calendar-plus"></i> <span id="afModalEventoTitle">Novo Agendamento no Fluxo</span></h4>
+        <h4><i class="bx bx-calendar-plus"></i> <span id="afModalEventoTitle">Novo Agendamento</span></h4>
     </div>
-    <div class="modal-body">
-        <form id="afFormEvento" onsubmit="return false;">
+    <div class="modal-body af-ev-zs-body">
+        <div class="af-ev-tabs-bar" id="afEvTabsBar" role="tablist" aria-label="Seções do agendamento">
+            <button type="button" class="af-ev-tab-btn is-active" data-ev-tab="principal" role="tab" aria-selected="true">
+                <i class="bx bx-calendar-event"></i>
+                <span>Principal</span>
+            </button>
+            <button type="button" class="af-ev-tab-btn" data-ev-tab="extras" role="tab" aria-selected="false">
+                <i class="bx bx-repeat"></i>
+                <span>Repetição e Notas</span>
+                <span class="af-ev-tab-dot" id="afEvExtrasDot" style="display: none;"></span>
+            </button>
+            <button type="button" class="af-ev-tab-btn af-ev-tab-cal-only" data-ev-tab="calendario" role="tab" aria-selected="false">
+                <i class="bx bx-calendar"></i>
+                <span>Calendário</span>
+            </button>
+        </div>
+
+        <form id="afFormEvento" class="af-ev-zs-form" data-ev-active="principal" onsubmit="return false;">
             <input type="hidden" id="afEvId" value="" />
             <input type="hidden" id="afEvDataOriginal" value="" />
             <input type="hidden" id="afEvIsExcecao" value="0" />
             <input type="hidden" id="afEvIsRecorrente" value="0" />
 
-            <div class="af-scope-box" id="afEvScopeBox" style="display: none;">
-                <div class="af-scope-title">
-                    <i class="bx bx-repeat"></i> Série recorrente • <span id="afEvScopeDateLabel"></span>
-                </div>
-                <div class="af-scope-radios">
-                    <label class="af-scope-radio-label">
-                        <input type="radio" name="afEvEscopo" value="excecao_dia" checked> Somente este dia
-                    </label>
-                    <label class="af-scope-radio-label">
-                        <input type="radio" name="afEvEscopo" value="serie"> Toda a série
-                    </label>
-                </div>
-                <div class="af-scope-actions">
-                    <button type="button" class="button btn btn-mini btn-danger af-tb-btn" id="afBtnCancelarDia">
-                        <span class="button__icon"><i class="bx bx-block"></i></span>
-                        <span class="button__text2">Cancelar só hoje</span>
-                    </button>
-                    <button type="button" class="button btn btn-mini btn-info af-tb-btn" id="afBtnRestaurarDia" style="display: none;">
-                        <span class="button__icon"><i class="bx bx-reset"></i></span>
-                        <span class="button__text2">Restaurar série</span>
-                    </button>
+            <!-- Painel Principal -->
+            <div class="af-ev-pane is-active mapos-modal-scroll-area" data-ev-pane="principal">
+                <div class="af-ev-zs-grid">
+                    <div class="af-ev-col-cal">
+                        <div class="af-mini-cal af-mini-cal-compact">
+                            <div class="af-mini-cal-head">
+                                <button type="button" class="af-mini-cal-nav" id="afMiniCalPrev" aria-label="Mês anterior"><i class="bx bx-chevron-left"></i></button>
+                                <span id="afMiniCalLabel">Novembro 2026</span>
+                                <button type="button" class="af-mini-cal-nav" id="afMiniCalNext" aria-label="Próximo mês"><i class="bx bx-chevron-right"></i></button>
+                            </div>
+                            <div class="af-mini-cal-weekdays">
+                                <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+                            </div>
+                            <div class="af-mini-cal-days" id="afMiniCalDays"></div>
+                        </div>
+
+                        <div class="af-ev-cal-footer">
+                            <label class="af-ev-switch-pill" for="afEvDiaInteiro">
+                                <input type="checkbox" id="afEvDiaInteiro" value="1">
+                                <span>Dia inteiro</span>
+                            </label>
+                            <label class="af-ev-color-pill" for="afEvCorCustom" title="Cor do agendamento">
+                                <span>Cor</span>
+                                <input type="color" id="afEvCorCustom" value="#0284c7" />
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="af-ev-col-fields">
+                        <div class="af-ev-row-title-fluxo">
+                            <div class="af-ev-field">
+                                <label for="afEvTitulo">Título ou Compromisso *</label>
+                                <input type="text" id="afEvTitulo" placeholder="Ex.: Revisão do veículo ou atendimento" required />
+                            </div>
+                            <div class="af-ev-field">
+                                <label for="afEvFluxoId">Fluxo *</label>
+                                <select id="afEvFluxoId" class="af-select-clean"></select>
+                            </div>
+                        </div>
+
+                        <div id="afEvTimePickerMount"></div>
+                        <div class="mtp-hidden-inputs" aria-hidden="true">
+                            <input type="date" id="afEvDataInicio" required />
+                            <input type="date" id="afEvDataFim" required />
+                            <input type="time" id="afEvHoraInicio" value="09:00" />
+                            <input type="time" id="afEvHoraFim" value="11:00" />
+                            <input type="text" id="afEvDuracaoPreview" readonly value="2h 00min" />
+                        </div>
+
+                        <div class="af-ev-row-pair">
+                            <div class="af-ev-field">
+                                <label for="afEvLocal">Local ou Veículo</label>
+                                <input type="text" id="afEvLocal" placeholder="Ex.: Box 04 ou Placa ABC-1234" />
+                            </div>
+                            <div id="afEvOsWrap" class="af-ev-field af-os-link-wrap">
+                                <label for="afEvOsBusca"><i class="bx bx-wrench"></i> Vincular O.S.</label>
+                                <input type="hidden" id="afEvOsId" value="" />
+                                <div id="afEvOsSearchBox" class="af-os-search-box">
+                                    <input type="text" id="afEvOsBusca" autocomplete="off" placeholder="Nº da O.S. ou cliente..." />
+                                    <div id="afEvOsResultados" class="af-os-search-results" style="display: none;"></div>
+                                </div>
+                                <div id="afEvOsVinculadaCard" class="af-os-linked-card" style="display: none;"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div class="af-ev-grid">
-                <div>
-                    <div class="af-mini-cal">
-                        <div class="af-mini-cal-head">
-                            <button type="button" class="af-mini-cal-nav" id="afMiniCalPrev"><i class="bx bx-chevron-left"></i></button>
-                            <span id="afMiniCalLabel">Novembro 2026</span>
-                            <button type="button" class="af-mini-cal-nav" id="afMiniCalNext"><i class="bx bx-chevron-right"></i></button>
-                        </div>
-                        <div class="af-mini-cal-weekdays">
-                            <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
-                        </div>
-                        <div class="af-mini-cal-days" id="afMiniCalDays"></div>
+            <!-- Painel Repetição e Notas -->
+            <div class="af-ev-pane mapos-modal-scroll-area" data-ev-pane="extras">
+                <div class="af-scope-box" id="afEvScopeBox" style="display: none;">
+                    <div class="af-scope-title">
+                        <i class="bx bx-repeat"></i> Série recorrente • <span id="afEvScopeDateLabel"></span>
                     </div>
-
-                    <div style="margin-top: 10px;">
-                        <label style="font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; margin-top: 4px;">
-                            <input type="checkbox" id="afEvDiaInteiro" value="1" style="margin: 0;"> Dia inteiro
+                    <div class="af-scope-radios">
+                        <label class="af-scope-radio-label">
+                            <input type="radio" name="afEvEscopo" value="excecao_dia" checked> Somente este dia
                         </label>
+                        <label class="af-scope-radio-label">
+                            <input type="radio" name="afEvEscopo" value="serie"> Toda a série
+                        </label>
+                    </div>
+                    <div class="af-scope-actions">
+                        <button type="button" class="button btn btn-mini btn-danger af-tb-btn" id="afBtnCancelarDia">
+                            <span class="button__icon"><i class="bx bx-block"></i></span>
+                            <span class="button__text2">Cancelar só hoje</span>
+                        </button>
+                        <button type="button" class="button btn btn-mini btn-info af-tb-btn" id="afBtnRestaurarDia" style="display: none;">
+                            <span class="button__icon"><i class="bx bx-reset"></i></span>
+                            <span class="button__text2">Restaurar série</span>
+                        </button>
                     </div>
                 </div>
 
-                <div>
-                    <div class="af-grid-fluxo-cor">
-                        <div>
-                            <label style="font-size: 12px; font-weight: 700;">Fluxo *</label>
-                            <select id="afEvFluxoId" class="af-select-clean" style="width: 100% !important;"></select>
-                        </div>
-                        <div>
-                            <label style="font-size: 12px; font-weight: 700;">Cor</label>
-                            <input type="color" id="afEvCorCustom" value="#0284c7" style="width: 100%; height: 32px; padding: 2px; box-sizing: border-box;" />
-                        </div>
+                <div id="afEvRecorrenciaBox" class="af-ev-rec-card">
+                    <div class="af-ev-rec-head">
+                        <label for="afEvRecTipo"><i class="bx bx-repeat"></i> Repetição</label>
+                        <select id="afEvRecTipo" class="af-select-clean">
+                            <option value="nenhuma">Não se repete</option>
+                            <option value="diaria">Todos os dias</option>
+                            <option value="semanal">Semanal</option>
+                            <option value="mensal_dias">Mensal</option>
+                        </select>
                     </div>
 
-                    <div id="afEvOsWrap" class="af-os-link-wrap" style="margin-top: 6px;">
-                        <label style="font-size: 12px; font-weight: 700;" for="afEvOsBusca">
-                            <i class="bx bx-wrench"></i> Vincular a uma Ordem de Serviço
-                        </label>
-                        <input type="hidden" id="afEvOsId" value="" />
-                        <div id="afEvOsSearchBox" class="af-os-search-box">
-                            <input type="text" id="afEvOsBusca" autocomplete="off" placeholder="Digite nº da O.S., cliente ou aparelho..." style="width: 100%; height: 32px; margin: 0; box-sizing: border-box;" />
-                            <div id="afEvOsResultados" class="af-os-search-results" style="display: none;"></div>
-                        </div>
-                        <div id="afEvOsVinculadaCard" class="af-os-linked-card" style="display: none;"></div>
-                    </div>
-
-                    <div style="margin-top: 6px;">
-                        <label style="font-size: 12px; font-weight: 700;">Título / Linha / Compromisso *</label>
-                        <input type="text" id="afEvTitulo" placeholder="Ex.: Ônibus Linha 402 - Viação Alfa" style="width: 100%; height: 32px; box-sizing: border-box;" required />
-                    </div>
-
-                    <div id="afEvTimePickerMount" style="margin-top: 8px;"></div>
-                    <div class="mtp-hidden-inputs" aria-hidden="true">
-                        <input type="date" id="afEvDataInicio" required />
-                        <input type="date" id="afEvDataFim" required />
-                        <input type="time" id="afEvHoraInicio" value="09:00" />
-                        <input type="time" id="afEvHoraFim" value="11:00" />
-                        <input type="text" id="afEvDuracaoPreview" readonly value="2h 00min" />
-                    </div>
-
-                    <div style="margin-top: 4px;">
-                        <label style="font-size: 12px; font-weight: 700;">Plataforma / Veículo / Local</label>
-                        <input type="text" id="afEvLocal" placeholder="Ex.: Box 04 / Placa ABC-1234" style="width: 100%; height: 32px; box-sizing: border-box;" />
-                    </div>
-
-                    <div id="afEvRecorrenciaBox" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin-top: 6px;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-                            <label style="font-size: 12px; font-weight: 700; margin: 0;"><i class="bx bx-repeat"></i> Repetição</label>
-                            <select id="afEvRecTipo" class="af-select-clean" style="flex: 1 1 170px; width: auto !important; margin: 0 !important;">
-                                <option value="nenhuma">Não se repete</option>
-                                <option value="diaria">Todos os dias</option>
-                                <option value="semanal">Semanal</option>
-                                <option value="mensal_dias">Mensal</option>
-                            </select>
-                        </div>
-
-                        <div id="afEvRecDiasSemanaWrap" style="display: none; margin-top: 6px;">
-                            <span style="font-size: 11px; font-weight: 600; color: #475569;">Repetir nos dias da semana:</span>
-                            <div class="af-weekday-chips" id="afEvWeekdayChips">
-                                <button type="button" class="af-wday-chip" data-w="0">D</button>
-                                <button type="button" class="af-wday-chip" data-w="1">S</button>
-                                <button type="button" class="af-wday-chip" data-w="2">T</button>
-                                <button type="button" class="af-wday-chip" data-w="3">Q</button>
-                                <button type="button" class="af-wday-chip" data-w="4">Q</button>
-                                <button type="button" class="af-wday-chip" data-w="5">S</button>
-                                <button type="button" class="af-wday-chip" data-w="6">S</button>
-                            </div>
-                        </div>
-
-                        <div id="afEvRecDiasMesWrap" style="display: none; margin-top: 6px;">
-                            <span style="font-size: 11px; font-weight: 600; color: #475569;">Repetir nos dias do mês:</span>
-                            <div class="af-monthday-grid" id="afEvMonthdayGrid"></div>
-                        </div>
-
-                        <div id="afEvRecExtraWrap" class="af-grid-rec-extra" style="display: none;">
-                            <div>
-                                <label style="font-size: 11px; font-weight: 600;">A cada</label>
-                                <input type="number" min="1" max="90" id="afEvRecIntervalo" value="1" style="width: 100%; height: 28px; margin: 0; box-sizing: border-box;" />
-                            </div>
-                            <div>
-                                <label style="font-size: 11px; font-weight: 600;">Repetir até</label>
-                                <input type="date" id="afEvRecFim" style="width: 100%; height: 28px; margin: 0; box-sizing: border-box;" />
-                            </div>
+                    <div id="afEvRecDiasSemanaWrap" style="display: none; margin-top: 8px;">
+                        <span class="af-ev-sub-lbl">Dias da semana</span>
+                        <div class="af-weekday-chips" id="afEvWeekdayChips">
+                            <button type="button" class="af-wday-chip" data-w="0">D</button>
+                            <button type="button" class="af-wday-chip" data-w="1">S</button>
+                            <button type="button" class="af-wday-chip" data-w="2">T</button>
+                            <button type="button" class="af-wday-chip" data-w="3">Q</button>
+                            <button type="button" class="af-wday-chip" data-w="4">Q</button>
+                            <button type="button" class="af-wday-chip" data-w="5">S</button>
+                            <button type="button" class="af-wday-chip" data-w="6">S</button>
                         </div>
                     </div>
 
-                    <div style="margin-top: 6px;">
-                        <label style="font-size: 12px; font-weight: 700;">Observações</label>
-                        <textarea id="afEvDescricao" rows="2" style="width: 100%; margin: 0; box-sizing: border-box;" placeholder="Detalhes operacionais, motorista, rota..."></textarea>
+                    <div id="afEvRecDiasMesWrap" style="display: none; margin-top: 8px;">
+                        <span class="af-ev-sub-lbl">Dias do mês</span>
+                        <div class="af-monthday-grid" id="afEvMonthdayGrid"></div>
                     </div>
+
+                    <div id="afEvRecExtraWrap" class="af-grid-rec-extra" style="display: none;">
+                        <div class="af-ev-field">
+                            <label for="afEvRecIntervalo">A cada</label>
+                            <input type="number" min="1" max="90" id="afEvRecIntervalo" value="1" />
+                        </div>
+                        <div class="af-ev-field">
+                            <label for="afEvRecFim">Repetir até</label>
+                            <input type="date" id="afEvRecFim" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="af-ev-field" style="margin-top: 10px;">
+                    <label for="afEvDescricao"><i class="bx bx-note"></i> Observações</label>
+                    <textarea id="afEvDescricao" rows="5" placeholder="Detalhes operacionais, instruções, contatos ou observações..."></textarea>
                 </div>
             </div>
         </form>

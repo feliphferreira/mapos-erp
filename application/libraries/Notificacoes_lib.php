@@ -944,14 +944,21 @@ class Notificacoes_lib
             return null;
         }
 
+        $hasStatusTitulo = $this->CI->db->field_exists('status_titulo', 'lancamentos');
+        $hasPagoAcum = $this->CI->db->field_exists('valor_pago_acumulado', 'lancamentos');
+        $hasDescPago = $this->CI->db->field_exists('valor_desconto_pago', 'lancamentos');
         $liq = "CASE WHEN COALESCE(l.valor_desconto, 0) > 0 THEN l.valor_desconto WHEN COALESCE(l.desconto, 0) > 0 THEN GREATEST(0, l.valor - IF(l.tipo_desconto = 'porcento', (COALESCE(l.desconto, 0) * l.valor) / 100, COALESCE(l.desconto, 0))) ELSE l.valor END";
+        $valorAlerta = ($hasPagoAcum && $hasDescPago)
+            ? "CASE WHEN LOWER(l.tipo) = 'despesa' THEN GREATEST(0, COALESCE(l.valor, 0) - COALESCE(l.valor_pago_acumulado, 0) - COALESCE(l.valor_desconto_pago, 0)) ELSE ({$liq}) END"
+            : "({$liq})";
+        $condStatus = $hasStatusTitulo ? " AND COALESCE(l.status_titulo, 'aberto') != 'cancelado'" : '';
         $sql = "SELECT l.idLancamentos, l.tipo, l.cliente_fornecedor, l.descricao, l.data_vencimento, l.forma_pgto,
-                       l.clientes_id, c.celular, c.telefone, c.nomeCliente, ({$liq}) AS valor_liquido
+                       l.clientes_id, c.celular, c.telefone, c.nomeCliente, {$valorAlerta} AS valor_liquido
                 FROM lancamentos l
                 LEFT JOIN clientes c ON c.idClientes = l.clientes_id
                 WHERE l.baixado = 0
                   AND l.data_vencimento IS NOT NULL
-                  AND DATE(l.data_vencimento) <= DATE_ADD(CURDATE(), INTERVAL 1 DAY)
+                  AND DATE(l.data_vencimento) <= DATE_ADD(CURDATE(), INTERVAL 1 DAY){$condStatus}
                 ORDER BY l.data_vencimento ASC, l.idLancamentos DESC
                 LIMIT " . self::MAX_ITENS_POR_MODULO;
 
@@ -989,7 +996,7 @@ class Notificacoes_lib
             $dataVenc = substr((string) $r->data_vencimento, 0, 10);
             $dataVencFmt = date('d/m/Y', strtotime($dataVenc));
             $isReceita = strtolower((string) $r->tipo) === 'receita';
-            $tipo = $isReceita ? 'Receita' : 'Despesa';
+            $tipo = $isReceita ? 'Receita' : 'Conta a Pagar';
             $valorFmt = 'R$ ' . number_format((float) $r->valor_liquido, 2, ',', '.');
             $desc = $this->limparTexto($r->descricao ?: ($tipo . ' #' . $idLanc), 72);
             $pessoa = $this->limparTexto($r->cliente_fornecedor ?: ($r->nomeCliente ?? ''), 52);
@@ -1034,12 +1041,27 @@ class Notificacoes_lib
                 }
             }
 
-            $acoes[] = [
-                'label' => 'Abrir Financeiro',
-                'url' => site_url('financeiro/lancamentos'),
-                'icone' => 'bx-wallet',
-                'tipo' => 'primary',
-            ];
+            if ($isReceita) {
+                $acoes[] = [
+                    'label' => 'Abrir Financeiro',
+                    'url' => site_url('financeiro/lancamentos'),
+                    'icone' => 'bx-wallet',
+                    'tipo' => 'primary',
+                ];
+            } else {
+                $acoes[] = [
+                    'label' => 'Pagar agora',
+                    'url' => site_url('contas_pagar?pagar=' . $idLanc),
+                    'icone' => 'bx-money-withdraw',
+                    'tipo' => 'primary',
+                ];
+                $acoes[] = [
+                    'label' => 'Contas a Pagar',
+                    'url' => site_url('contas_pagar'),
+                    'icone' => 'bx-receipt',
+                    'tipo' => 'secondary',
+                ];
+            }
 
             $itens[] = [
                 'id' => 'fin_' . $idLanc,

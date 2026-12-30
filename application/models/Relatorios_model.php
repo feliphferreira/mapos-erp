@@ -1707,6 +1707,8 @@ class Relatorios_model extends CI_Model
         if ($this->db->table_exists('lancamentos')) {
             $exprLiq = 'CASE WHEN COALESCE(valor_desconto, 0) > 0 THEN valor_desconto ELSE valor END';
             $hasAvariaCol = $this->db->field_exists('valor_avaria', 'lancamentos');
+            $hasStatusTitulo = $this->db->field_exists('status_titulo', 'lancamentos');
+            $condCancelado = $hasStatusTitulo ? " AND COALESCE(status_titulo, 'aberto') != 'cancelado'" : '';
             $condAvaria = $hasAvariaCol
                 ? "(COALESCE(valor_avaria, 0) > 0 OR LOWER(COALESCE(observacoes, '')) LIKE '%avaria%')"
                 : "LOWER(COALESCE(observacoes, '')) LIKE '%avaria%'";
@@ -1717,7 +1719,7 @@ class Relatorios_model extends CI_Model
                     SUM(CASE WHEN ({$condAvaria}) THEN " . ($hasAvariaCol ? "COALESCE(NULLIF(valor_avaria, 0), {$exprLiq})" : $exprLiq) . " ELSE 0 END) AS avarias
                  FROM lancamentos
                  WHERE tipo = 'despesa'
-                   AND COALESCE(cliente_fornecedor, '') != 'Custo Automático'
+                   AND COALESCE(cliente_fornecedor, '') != 'Custo Automático'{$condCancelado}
                    AND COALESCE(data_pagamento, data_vencimento) >= ?
                    AND COALESCE(data_pagamento, data_vencimento) <= ?",
                 [$dataInicial, $dataFinal]

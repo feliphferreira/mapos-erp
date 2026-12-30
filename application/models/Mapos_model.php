@@ -373,10 +373,17 @@ class Mapos_model extends CI_Model
     public function getEstatisticasFinanceiro()
     {
         $liq = $this->sqlValorLiquidoLancamento();
+        $hasStatusTitulo = $this->db->field_exists('status_titulo', 'lancamentos');
+        $hasPagoAcum = $this->db->field_exists('valor_pago_acumulado', 'lancamentos');
+        $hasDescPago = $this->db->field_exists('valor_desconto_pago', 'lancamentos');
+        $whereAtivo = $hasStatusTitulo ? " WHERE COALESCE(status_titulo, 'aberto') != 'cancelado'" : '';
+        $despPendExpr = ($hasPagoAcum && $hasDescPago)
+            ? "GREATEST(0, COALESCE(valor, 0) - COALESCE(valor_pago_acumulado, 0) - COALESCE(valor_desconto_pago, 0))"
+            : $liq;
         $sql = "SELECT COALESCE(SUM(CASE WHEN baixado = 1 AND tipo = 'receita' THEN {$liq} END), 0) as total_receita,
                        COALESCE(SUM(CASE WHEN baixado = 1 AND tipo = 'despesa' THEN {$liq} END), 0) as total_despesa,
                        COALESCE(SUM(CASE WHEN baixado = 0 AND tipo = 'receita' THEN {$liq} END), 0) as total_receita_pendente,
-                       COALESCE(SUM(CASE WHEN baixado = 0 AND tipo = 'despesa' THEN {$liq} END), 0) as total_despesa_pendente FROM lancamentos";
+                       COALESCE(SUM(CASE WHEN baixado = 0 AND tipo = 'despesa' THEN {$despPendExpr} END), 0) as total_despesa_pendente FROM lancamentos{$whereAtivo}";
         $query = $this->db->query($sql);
         if ($query !== false) {
             return $query->row();

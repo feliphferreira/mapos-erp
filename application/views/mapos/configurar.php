@@ -4170,7 +4170,8 @@
                                     </span>
                                 </div>
 
-                                <div class="bkp-action-grid">
+                                <?php $bkpColsClass = count($bkpLojasLista) > 1 ? 'is-cols-4' : 'is-cols-3'; ?>
+                                <div class="bkp-action-grid <?= $bkpColsClass ?>">
                                     <a href="<?= site_url('mapos/baixarExtensaoBackup') ?>"
                                        class="button btn btn-primary"
                                        <?= ! $bkpZipOk ? 'aria-disabled="true" onclick="return false;" style="opacity:.45;cursor:not-allowed;"' : '' ?>>
@@ -6622,13 +6623,33 @@
     });
 </script>
 <style>
+    .bkp-auto-shell {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
     .bkp-hero-card {
         background: #ffffff;
         border: 1px solid #e2e8f0;
         border-radius: 14px;
-        padding: 18px 20px;
+        padding: 14px 18px;
         box-sizing: border-box;
     }
+    .bkp-hero-card .gh-clean-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: nowrap;
+    }
+    .bkp-hero-card .gh-clean-title-group {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+    .bkp-hero-card .gh-clean-title { margin: 0 0 2px; }
+    .bkp-cfg-card .ota-card-actions { margin-top: 12px; }
     html.mapos-theme-dark .bkp-hero-card,
     body.dark .bkp-hero-card {
         background: #1e2230;
@@ -6645,6 +6666,7 @@
         font-size: 12px;
         font-weight: 700;
         white-space: nowrap;
+        flex: 0 0 auto;
         border: 1px solid #cbd5e1;
         background: #f1f5f9;
         color: #334155;
@@ -6658,20 +6680,50 @@
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 10px;
-        margin-top: 14px;
+        margin-top: 12px;
+        width: 100%;
+    }
+    .bkp-action-grid.is-cols-4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .bkp-action-grid.is-cols-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        max-width: 780px;
     }
     .bkp-action-grid .button.btn {
-        width: 100%;
+        width: 100% !important;
+        height: 38px !important;
+        min-height: 38px !important;
+        padding: 0 !important;
+        border-radius: 10px !important;
+        display: inline-flex !important;
+        align-items: center !important;
         justify-content: flex-start !important;
-        box-sizing: border-box;
-        margin: 0;
+        box-sizing: border-box !important;
+        margin: 0 !important;
+        overflow: hidden !important;
     }
-    .bkp-action-grid .button__icon { flex: 0 0 auto !important; }
+    .bkp-action-grid .button__icon {
+        flex: 0 0 auto !important;
+        height: 100% !important;
+        padding: 0 11px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
     .bkp-action-grid .button__text2 {
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        flex: 1 1 auto;
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        height: 100% !important;
+        padding: 0 12px !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
     }
     .bkp-install-guide {
         margin-top: 14px;
@@ -6747,7 +6799,7 @@
         flex-direction: column;
         gap: 6px;
         margin-top: 8px;
-        max-height: 220px;
+        max-height: 185px;
         overflow-y: auto;
     }
     .bkp-hist-item {
@@ -6815,11 +6867,29 @@
         color: #f8fafc;
     }
     @media (max-width: 960px) {
-        .bkp-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .bkp-action-grid,
+        .bkp-action-grid.is-cols-4,
+        .bkp-action-grid.is-cols-3 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            max-width: none;
+        }
+        .bkp-action-grid.is-cols-3 > :last-child {
+            grid-column: 1 / -1;
+        }
     }
     @media (max-width: 680px) {
-        .bkp-action-grid { grid-template-columns: 1fr; }
+        .bkp-hero-card .gh-clean-top { flex-wrap: wrap; }
         .bkp-field-pair { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+        .bkp-action-grid,
+        .bkp-action-grid.is-cols-4,
+        .bkp-action-grid.is-cols-3 {
+            grid-template-columns: 1fr;
+        }
+        .bkp-action-grid.is-cols-3 > :last-child {
+            grid-column: auto;
+        }
     }
 </style>
 <script>
