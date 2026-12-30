@@ -284,7 +284,7 @@ $afBtnCount = ($podeEditarAgenda ? 2 : 0) + 1 + ($afContext === 'painel' ? 1 : 0
             <!-- Painel Principal -->
             <div class="af-ev-pane is-active mapos-modal-scroll-area" data-ev-pane="principal">
                 <div class="af-ev-zs-grid">
-                    <div class="af-ev-col-cal">
+                    <div class="af-ev-col-cal af-ev-card">
                         <div class="af-mini-cal af-mini-cal-compact">
                             <div class="af-mini-cal-head">
                                 <button type="button" class="af-mini-cal-nav" id="afMiniCalPrev" aria-label="Mês anterior"><i class="bx bx-chevron-left"></i></button>
@@ -310,39 +310,43 @@ $afBtnCount = ($podeEditarAgenda ? 2 : 0) + 1 + ($afContext === 'painel' ? 1 : 0
                     </div>
 
                     <div class="af-ev-col-fields">
-                        <div class="af-ev-row-title-fluxo">
-                            <div class="af-ev-field">
-                                <label for="afEvTitulo">Título ou Compromisso *</label>
-                                <input type="text" id="afEvTitulo" placeholder="Ex.: Revisão do veículo ou atendimento" required />
-                            </div>
-                            <div class="af-ev-field">
-                                <label for="afEvFluxoId">Fluxo *</label>
-                                <select id="afEvFluxoId" class="af-select-clean"></select>
-                            </div>
-                        </div>
-
-                        <div id="afEvTimePickerMount"></div>
-                        <div class="mtp-hidden-inputs" aria-hidden="true">
-                            <input type="date" id="afEvDataInicio" required />
-                            <input type="date" id="afEvDataFim" required />
-                            <input type="time" id="afEvHoraInicio" value="09:00" />
-                            <input type="time" id="afEvHoraFim" value="11:00" />
-                            <input type="text" id="afEvDuracaoPreview" readonly value="2h 00min" />
-                        </div>
-
-                        <div class="af-ev-row-pair">
-                            <div class="af-ev-field">
-                                <label for="afEvLocal">Local ou Veículo</label>
-                                <input type="text" id="afEvLocal" placeholder="Ex.: Box 04 ou Placa ABC-1234" />
-                            </div>
-                            <div id="afEvOsWrap" class="af-ev-field af-os-link-wrap">
-                                <label for="afEvOsBusca"><i class="bx bx-wrench"></i> Vincular O.S.</label>
-                                <input type="hidden" id="afEvOsId" value="" />
-                                <div id="afEvOsSearchBox" class="af-os-search-box">
-                                    <input type="text" id="afEvOsBusca" autocomplete="off" placeholder="Nº da O.S. ou cliente..." />
-                                    <div id="afEvOsResultados" class="af-os-search-results" style="display: none;"></div>
+                        <div class="af-ev-card">
+                            <div class="af-ev-row-title-fluxo">
+                                <div class="af-ev-field">
+                                    <label for="afEvTitulo">Título ou Compromisso *</label>
+                                    <input type="text" id="afEvTitulo" placeholder="Ex.: Revisão do veículo ou atendimento" required />
                                 </div>
-                                <div id="afEvOsVinculadaCard" class="af-os-linked-card" style="display: none;"></div>
+                                <div class="af-ev-field">
+                                    <label for="afEvFluxoId">Fluxo *</label>
+                                    <select id="afEvFluxoId" class="af-select-clean"></select>
+                                </div>
+                            </div>
+
+                            <div id="afEvTimePickerMount" class="af-ev-tp-wrap"></div>
+                            <div class="mtp-hidden-inputs" aria-hidden="true">
+                                <input type="date" id="afEvDataInicio" required />
+                                <input type="date" id="afEvDataFim" required />
+                                <input type="time" id="afEvHoraInicio" value="09:00" />
+                                <input type="time" id="afEvHoraFim" value="11:00" />
+                                <input type="text" id="afEvDuracaoPreview" readonly value="2h 00min" />
+                            </div>
+                        </div>
+
+                        <div class="af-ev-card">
+                            <div class="af-ev-row-pair">
+                                <div class="af-ev-field">
+                                    <label for="afEvLocal"><i class="bx bx-map"></i> Local ou Veículo</label>
+                                    <input type="text" id="afEvLocal" placeholder="Ex.: Box 04 ou Placa ABC-1234" />
+                                </div>
+                                <div id="afEvOsWrap" class="af-ev-field af-os-link-wrap">
+                                    <label for="afEvOsBusca"><i class="bx bx-wrench"></i> Vincular O.S.</label>
+                                    <input type="hidden" id="afEvOsId" value="" />
+                                    <div id="afEvOsSearchBox" class="af-os-search-box">
+                                        <input type="text" id="afEvOsBusca" autocomplete="off" placeholder="Nº da O.S. ou cliente..." />
+                                        <div id="afEvOsResultados" class="af-os-search-results" style="display: none;"></div>
+                                    </div>
+                                    <div id="afEvOsVinculadaCard" class="af-os-linked-card" style="display: none;"></div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -416,9 +420,9 @@ $afBtnCount = ($podeEditarAgenda ? 2 : 0) + 1 + ($afContext === 'painel' ? 1 : 0
                     </div>
                 </div>
 
-                <div class="af-ev-field" style="margin-top: 10px;">
+                <div class="af-ev-card af-ev-field" style="margin-top: 10px;">
                     <label for="afEvDescricao"><i class="bx bx-note"></i> Observações</label>
-                    <textarea id="afEvDescricao" rows="5" placeholder="Detalhes operacionais, instruções, contatos ou observações..."></textarea>
+                    <textarea id="afEvDescricao" rows="4" placeholder="Detalhes operacionais, instruções, contatos ou observações..."></textarea>
                 </div>
             </div>
         </form>

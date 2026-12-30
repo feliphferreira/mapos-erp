@@ -13,6 +13,7 @@
   var statusMsg = document.getElementById('statusMsg');
   var btnSalvar = document.getElementById('btnSalvar');
   var btnAgora = document.getElementById('btnAgora');
+  var btnDlSettings = document.getElementById('btnDlSettings');
   var backupUrlAtual = '';
   var historicoCountAtual = 0;
 
@@ -125,4 +126,14 @@
       }
     });
   });
+
+  if (btnDlSettings) {
+    btnDlSettings.addEventListener('click', function () {
+      chrome.runtime.sendMessage({ type: 'MAPOS_EXT_OPEN_DL_SETTINGS' }, function (res) {
+        if (!res || !res.ok) {
+          setStatus('Abra chrome://settings/downloads', true);
+        }
+      });
+    });
+  }
 })();

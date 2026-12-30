@@ -2462,32 +2462,34 @@ body.af-modal-open .modal-backdrop {
     margin-top: 6px;
 }
 
-/* ================= MODAL DE AGENDAMENTO ZERO-SCROLL ================= */
+/* ================= MODAL DE AGENDAMENTO ZERO-SCROLL (CARDS CLEAN) ================= */
 .af-modal.af-modal-evento-zs.modal {
-    width: min(790px, calc(100vw - 24px)) !important;
+    width: min(810px, calc(100vw - 24px)) !important;
     max-width: calc(100vw - 24px) !important;
-    height: min(560px, calc(var(--mapos-vh, 100dvh) - 24px)) !important;
+    height: auto !important;
     max-height: calc(var(--mapos-vh, 100dvh) - 24px) !important;
+    border: 1px solid #cbd5e1 !important;
 }
 
 .af-modal.af-modal-evento-zs .modal-body.af-ev-zs-body {
-    flex: 1 1 0 !important;
+    flex: 1 1 auto !important;
     min-height: 0 !important;
     padding: 0 !important;
     overflow: hidden !important;
     display: flex !important;
     flex-direction: column !important;
-    background: #ffffff;
+    background: #f1f5f9;
 }
 
 .af-ev-tabs-bar {
     flex: 0 0 auto;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 10px 16px 8px;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
     border-bottom: 1px solid #e2e8f0;
-    background: #f8fafc;
+    background: #ffffff;
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -2537,7 +2539,7 @@ body.af-modal-open .modal-backdrop {
 }
 
 .af-ev-zs-form {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -2547,7 +2549,7 @@ body.af-modal-open .modal-backdrop {
 
 .af-ev-pane {
     display: none;
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-height: 0;
     padding: 14px 16px;
     overflow-y: auto;
@@ -2561,35 +2563,51 @@ body.af-modal-open .modal-backdrop {
 
 .af-ev-zs-grid {
     display: grid;
-    grid-template-columns: 236px minmax(0, 1fr);
-    gap: 16px;
-    align-items: start;
+    grid-template-columns: 248px minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+}
+
+.af-ev-card {
+    background: #ffffff;
+    border: 1px solid #dbe3ee;
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    min-width: 0;
 }
 
 .af-ev-col-cal {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 10px;
     min-width: 0;
 }
 
-.af-mini-cal.af-mini-cal-compact {
-    padding: 8px;
-    border-radius: 12px;
+.af-ev-col-cal .af-mini-cal.af-mini-cal-compact {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    border-radius: 0;
 }
 .af-mini-cal.af-mini-cal-compact .af-mini-cal-head {
-    margin-bottom: 4px;
-    font-size: 12.5px;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 800;
 }
 .af-mini-cal.af-mini-cal-compact .af-mini-day {
-    height: 26px;
+    height: 27px;
     font-size: 11.5px;
+    border-radius: 8px;
 }
 
 .af-ev-cal-footer {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
     align-items: stretch;
 }
 .af-ev-switch-pill,
@@ -2632,8 +2650,18 @@ body.af-modal-open .modal-backdrop {
 .af-ev-col-fields {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 12px;
     min-width: 0;
+}
+.af-ev-tp-wrap {
+    margin-top: 10px;
+}
+.af-ev-tp-wrap .mtp-shell {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 12px;
 }
 .af-ev-row-title-fluxo {
     display: grid;
@@ -2650,7 +2678,7 @@ body.af-modal-open .modal-backdrop {
 .af-ev-field {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
     min-width: 0;
 }
 .af-ev-field > label {
@@ -2662,29 +2690,89 @@ body.af-modal-open .modal-backdrop {
     align-items: center;
     gap: 4px;
 }
-.af-ev-field input[type="text"],
-.af-ev-field input[type="number"],
-.af-ev-field input[type="date"],
-.af-ev-field select {
+.af-modal.af-modal-evento-zs .af-ev-field input[type="text"],
+.af-modal.af-modal-evento-zs .af-ev-field input[type="number"],
+.af-modal.af-modal-evento-zs .af-ev-field input[type="date"],
+.af-modal.af-modal-evento-zs .af-ev-field select {
     width: 100% !important;
     height: 36px !important;
     margin: 0 !important;
+    padding: 0 10px !important;
     border-radius: 8px !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
     box-sizing: border-box !important;
+    font-size: 13px !important;
 }
-.af-ev-field textarea {
+.af-modal.af-modal-evento-zs .af-ev-field input::placeholder,
+.af-modal.af-modal-evento-zs .af-ev-field textarea::placeholder {
+    color: #94a3b8 !important;
+}
+.af-modal.af-modal-evento-zs .af-ev-field input:focus,
+.af-modal.af-modal-evento-zs .af-ev-field select:focus,
+.af-modal.af-modal-evento-zs .af-ev-field textarea:focus {
+    border-color: #2563eb !important;
+    box-shadow: 0 0 0 2px #dbeafe !important;
+    outline: none !important;
+}
+.af-modal.af-modal-evento-zs .af-ev-field textarea {
     width: 100% !important;
     margin: 0 !important;
-    border-radius: 10px !important;
+    padding: 8px 10px !important;
+    border-radius: 8px !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
     resize: none;
     box-sizing: border-box !important;
 }
 
 .af-ev-rec-card {
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
-    border-radius: 12px;
-    padding: 12px;
+    background: #ffffff;
+    border: 1px solid #dbe3ee;
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+/* Rodapé com botões centralizados e proporcionais */
+.af-modal.af-modal-evento-zs .modal-footer {
+    background: #ffffff !important;
+    border-top: 1px solid #e2e8f0 !important;
+    padding: 11px 16px !important;
+}
+.af-modal.af-modal-evento-zs .af-modal-footer-actions {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+    width: 100% !important;
+}
+.af-modal.af-modal-evento-zs .af-modal-footer-actions .af-tb-btn.button.btn {
+    width: auto !important;
+    min-width: 148px !important;
+    flex: 0 1 172px !important;
+    height: 38px !important;
+    border-radius: 10px !important;
+    justify-content: flex-start !important;
+    margin: 0 !important;
+}
+.af-modal.af-modal-evento-zs .af-modal-footer-actions .af-tb-btn.button.btn .button__icon {
+    flex: 0 0 auto !important;
+    height: 100% !important;
+    padding: 0 11px !important;
+}
+.af-modal.af-modal-evento-zs .af-modal-footer-actions .af-tb-btn.button.btn .button__text2 {
+    flex: 1 1 auto !important;
+    height: 100% !important;
+    line-height: 38px !important;
+    justify-content: center !important;
+    padding: 0 12px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
 }
 .af-ev-rec-head {
     display: flex;
@@ -2716,12 +2804,38 @@ body.af-modal-open .modal-backdrop {
 }
 
 /* Dark theme Zero-Scroll modal */
-html.mapos-theme-dark .af-modal.af-modal-evento-zs .modal-body.af-ev-zs-body {
-    background: #141926;
+html.mapos-theme-dark .af-modal.af-modal-evento-zs.modal {
+    border-color: #334155 !important;
 }
-html.mapos-theme-dark .af-ev-tabs-bar {
+html.mapos-theme-dark .af-modal.af-modal-evento-zs .modal-body.af-ev-zs-body {
     background: #0f172a;
-    border-bottom-color: #334155;
+}
+html.mapos-theme-dark .af-ev-tabs-bar,
+html.mapos-theme-dark .af-modal.af-modal-evento-zs .modal-footer {
+    background: #141926 !important;
+    border-color: #334155 !important;
+}
+html.mapos-theme-dark .af-ev-card,
+html.mapos-theme-dark .af-ev-rec-card {
+    background: #1e2230;
+    border-color: #334155;
+    color: #f1f5f9;
+}
+html.mapos-theme-dark .af-ev-cal-footer {
+    border-top-color: #334155;
+}
+html.mapos-theme-dark .af-ev-tp-wrap .mtp-shell {
+    background: #141926;
+    border-color: #334155;
+}
+html.mapos-theme-dark .af-modal.af-modal-evento-zs .af-ev-field input[type="text"],
+html.mapos-theme-dark .af-modal.af-modal-evento-zs .af-ev-field input[type="number"],
+html.mapos-theme-dark .af-modal.af-modal-evento-zs .af-ev-field input[type="date"],
+html.mapos-theme-dark .af-modal.af-modal-evento-zs .af-ev-field select,
+html.mapos-theme-dark .af-modal.af-modal-evento-zs .af-ev-field textarea {
+    background: #0f172a !important;
+    border-color: #475569 !important;
+    color: #f8fafc !important;
 }
 html.mapos-theme-dark .af-ev-tab-btn {
     background: #1e293b;
@@ -2739,10 +2853,9 @@ html.mapos-theme-dark .af-ev-sub-lbl {
     color: #cbd5e1;
 }
 html.mapos-theme-dark .af-ev-switch-pill,
-html.mapos-theme-dark .af-ev-color-pill,
-html.mapos-theme-dark .af-ev-rec-card {
-    background: #1e2230;
-    border-color: #334155;
+html.mapos-theme-dark .af-ev-color-pill {
+    background: #0f172a;
+    border-color: #475569;
     color: #f1f5f9;
 }
 
@@ -2750,8 +2863,11 @@ html.mapos-theme-dark .af-ev-rec-card {
     .af-modal.af-modal-evento-zs.modal {
         width: calc(100vw - 12px) !important;
         max-width: calc(100vw - 12px) !important;
-        height: min(620px, calc(var(--mapos-vh, 100dvh) - 12px)) !important;
+        height: auto !important;
         max-height: calc(var(--mapos-vh, 100dvh) - 12px) !important;
+    }
+    .af-ev-tabs-bar {
+        justify-content: flex-start;
     }
     .af-ev-tab-cal-only {
         display: inline-flex;
@@ -2784,6 +2900,19 @@ html.mapos-theme-dark .af-ev-rec-card {
     .af-ev-rec-head select {
         max-width: none;
         width: 100% !important;
+    }
+}
+
+@media (max-width: 560px) {
+    .af-modal.af-modal-evento-zs .af-modal-footer-actions {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+    }
+    .af-modal.af-modal-evento-zs .af-modal-footer-actions .af-tb-btn.button.btn {
+        width: 100% !important;
+        min-width: 0 !important;
+        flex: none !important;
     }
 }
 

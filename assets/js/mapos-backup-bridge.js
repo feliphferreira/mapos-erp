@@ -161,14 +161,36 @@
                 state.subpasta = msg.result.config.subpasta;
             }
             scb(msg.result || { ok: false });
+            return;
+        }
+
+        if (msg.type === 'OPEN_DL_SETTINGS_RESULT' && msg.requestId && pending[msg.requestId]) {
+            var dcb = pending[msg.requestId];
+            delete pending[msg.requestId];
+            dcb(msg.result || { ok: false });
         }
     });
+
+    function openDownloadsSettings(cb) {
+        if (!state.installed) {
+            if (typeof cb === 'function') cb({ ok: false, error: 'Extensão não detectada.' });
+            return;
+        }
+        var rid = nextId();
+        pending[rid] = typeof cb === 'function' ? cb : null;
+        window.postMessage({
+            channel: CHANNEL,
+            type: 'OPEN_DL_SETTINGS',
+            requestId: rid
+        }, window.location.origin);
+    }
 
     window.MaposBackupBridge = {
         getState: function () { return state; },
         ping: sendPing,
         trigger: triggerBackup,
-        syncConfig: syncConfig
+        syncConfig: syncConfig,
+        openDownloadsSettings: openDownloadsSettings
     };
 
     // Dispara ping imediato e repete após 600ms para cobrir atraso de carregamento do content script

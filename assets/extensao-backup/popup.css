@@ -51,6 +51,8 @@ body {
 .btn-sec { background: #ffffff; color: #1e293b; border-color: #cbd5e1; }
 .btn-pri { background: #2563eb; color: #ffffff; }
 .btn-clean { background: #fffbeb; color: #92400e; border-color: #fcd34d; width: 100%; height: 32px; font-size: 12px; }
+.btn-dlcfg { background: #f1f5f9; color: #334155; border-color: #cbd5e1; width: 100%; height: 32px; font-size: 12px; }
+.dl-tip { font-size: 11px; color: #64748b; text-align: center; line-height: 1.35; }
 .btn:disabled { opacity: 0.6; cursor: wait; }
 .status { font-size: 11.5px; min-height: 16px; text-align: center; color: #15803d; font-weight: 600; }
 .status.err { color: #b91c1c; }

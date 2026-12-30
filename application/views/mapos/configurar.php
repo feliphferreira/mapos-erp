@@ -4182,7 +4182,7 @@
                                         <span class="button__icon"><i class="bx bx-play-circle"></i></span>
                                         <span class="button__text2">Testar Backup Agora</span>
                                     </button>
-                                    <a href="<?= site_url('mapos/backupAutoDownload?origem=manual') ?>" class="button btn btn-inverse">
+                                    <a href="<?= site_url('mapos/backupAutoDownload?origem=manual') ?>" id="btnBkpManualLink" class="button btn btn-inverse">
                                         <span class="button__icon"><i class="bx bx-download"></i></span>
                                         <span class="button__text2">Backup Manual</span>
                                     </a>
@@ -4203,6 +4203,7 @@
                                         <li>Ative a chave <strong>Modo do desenvolvedor</strong> no canto superior direito.</li>
                                         <li>Clique em <strong>Carregar sem compactação</strong> e selecione a pasta extraída.</li>
                                         <li>Atualize esta página e clique em <strong>Testar Backup Agora</strong>.</li>
+                                        <li>Se o navegador ainda perguntar onde salvar, desative <strong>Perguntar onde salvar cada arquivo antes de fazer download</strong> em <span class="ota-code-inline">chrome://settings/downloads</span> <button type="button" class="bkp-copy-btn" data-copy="chrome://settings/downloads">Copiar</button> <button type="button" class="bkp-copy-btn" id="btnBkpOpenDlSettings" style="display:none;">Abrir</button>.</li>
                                     </ol>
                                 </details>
                             </div>
@@ -6900,6 +6901,7 @@
             if (st && st.installed) {
                 $b.removeClass('is-off').addClass('is-ok')
                     .html('<i class="bx bx-check-circle"></i><span>Extensão conectada</span>');
+                $('#btnBkpOpenDlSettings').show();
             }
         }
         document.addEventListener('mapos:backup-ext-ready', function (ev) {
@@ -6913,11 +6915,41 @@
             if (window.location.search.indexOf('tab=backup') !== -1 || window.location.hash === '#menuBackup') {
                 $('a[href="#menuBackup"]').tab('show');
             }
-            $('.bkp-copy-btn').on('click', function () {
+            $('.bkp-copy-btn[data-copy]').on('click', function () {
                 var txt = $(this).attr('data-copy') || '';
                 if (navigator.clipboard && txt) {
                     navigator.clipboard.writeText(txt).then(function () {
                         if (window.showMaposToast) window.showMaposToast('Copiado: ' + txt, 'success', 1800);
+                    });
+                }
+            });
+            $('#btnBkpOpenDlSettings').on('click', function () {
+                if (window.MaposBackupBridge && window.MaposBackupBridge.openDownloadsSettings) {
+                    window.MaposBackupBridge.openDownloadsSettings(function (res) {
+                        if (!res || !res.ok) {
+                            if (window.showMaposToast) window.showMaposToast('Abra chrome://settings/downloads na barra de endereço.', 'info', 3000);
+                        }
+                    });
+                }
+            });
+            $('#btnBkpManualLink').on('click', function (ev) {
+                if (window.MaposBackupBridge && window.MaposBackupBridge.getState().installed) {
+                    ev.preventDefault();
+                    var sub = ($('#bkpAutoSubpasta').val() || '').trim() || 'MapOS-Backups';
+                    var org = $('#bkpAutoOrgMes').is(':checked');
+                    var retQtd = parseInt($('#bkpRetencaoQtd').val(), 10) || 0;
+                    var limparAnt = $('#bkpLimparAntigos').is(':checked');
+                    window.MaposBackupBridge.trigger({
+                        url: this.href,
+                        subpasta: sub,
+                        organizarPorMes: org,
+                        retencaoQtd: retQtd,
+                        limparAntigos: limparAnt,
+                        origem: 'manual'
+                    }, function (res) {
+                        if (res && res.ok && window.showMaposToast) {
+                            window.showMaposToast('Backup salvo em Downloads/' + res.filename, 'success', 3800);
+                        }
                     });
                 }
             });

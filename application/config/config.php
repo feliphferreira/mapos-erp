@@ -9,7 +9,7 @@ require_once __DIR__ . '/../helpers/multilojas_boot_helper.php';
 /**
  * App current version
  */
-$config['app_version'] = '5.1.9';
+$config['app_version'] = '5.1.10';
 
 /**
  * Nome do sistema

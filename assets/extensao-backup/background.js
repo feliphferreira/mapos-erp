@@ -1,6 +1,6 @@
 'use strict';
 
-var EXT_VERSION = '1.1.0';
+var EXT_VERSION = '1.2.0';
 var ALARM_NAME = 'mapos_backup_auto_alarm';
 var DEFAULT_SETTINGS = {
   erpOrigin: '',
@@ -262,6 +262,10 @@ chrome.alarms.onAlarm.addListener(function (alarm) {
 });
 
 chrome.downloads.onDeterminingFilename.addListener(function (item, suggest) {
+  // Não intercepta downloads já disparados por esta própria extensão (preserva saveAs: false e o caminho)
+  if (item && item.byExtensionId && item.byExtensionId === chrome.runtime.id) {
+    return false;
+  }
   var itemUrl = String((item && item.url) || '');
   if (!/\/mapos\/(backup|backupAutoDownload)|\/multilojas\/backupLoja/i.test(itemUrl)) {
     return false;
@@ -369,6 +373,20 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       }
       dispararBackup(msg.payload || {}, cfg).then(sendResponse);
     });
+    return true;
+  }
+
+  if (msg.type === 'MAPOS_EXT_OPEN_DL_SETTINGS') {
+    var ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    var dlUrl = /Edg\//.test(ua) ? 'edge://settings/downloads' : 'chrome://settings/downloads';
+    try {
+      chrome.tabs.create({ url: dlUrl }, function () {
+        var err = chrome.runtime.lastError;
+        sendResponse({ ok: !err, url: dlUrl, error: err ? err.message : '' });
+      });
+    } catch (e) {
+      sendResponse({ ok: false, error: 'Abra manualmente ' + dlUrl });
+    }
     return true;
   }
 
