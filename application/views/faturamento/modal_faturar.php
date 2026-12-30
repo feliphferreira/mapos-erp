@@ -2445,18 +2445,38 @@ $fatMaqCfg = Faturamento_lib::getConfigTaxasMaquininha($this->db);
         return '';
     }
 
-    function obterTaxaPctMaq(forma, parcelas) {
+    function obterTaxaInfoMaq(forma, parcelas, bandeira) {
         var cfg = FAT.maquininha || {};
-        if (!cfg.ativo || !cfg.taxas) return 0;
         var tipo = classificarFormaMaq(forma);
-        if (tipo === 'pix') return parseFloat(cfg.taxas.pix) || 0;
-        if (tipo === 'debito') return parseFloat(cfg.taxas.debito) || 0;
-        if (tipo === 'credito') {
-            var p = Math.max(1, Math.min(12, parseInt(parcelas, 10) || 1));
-            var cred = cfg.taxas.credito || {};
-            return parseFloat(cred[p] || cred[String(p)]) || 0;
+        var defaultPrazo = tipo === 'pix' ? 0 : (tipo === 'debito' ? 1 : (tipo === 'credito' ? 30 : 0));
+        if (!tipo) return { pct: 0, prazo: 0 };
+        var p = tipo === 'credito' ? Math.max(1, Math.min(12, parseInt(parcelas, 10) || 1)) : 1;
+        var bKey = bandeira || 'todas';
+        var entry = null;
+        if (cfg.bandeiras && cfg.bandeiras[bKey] && cfg.bandeiras[bKey][tipo] && cfg.bandeiras[bKey][tipo][p]) {
+            var cand = cfg.bandeiras[bKey][tipo][p];
+            if ((parseFloat(cand.taxa_pct) || 0) > 0 || cand.conta_destino_id) {
+                entry = cand;
+            }
         }
-        return 0;
+        if (!entry && cfg.bandeiras && cfg.bandeiras.todas && cfg.bandeiras.todas[tipo] && cfg.bandeiras.todas[tipo][p]) {
+            entry = cfg.bandeiras.todas[tipo][p];
+        }
+        if (entry) {
+            return {
+                pct: cfg.ativo ? (parseFloat(entry.taxa_pct) || 0) : 0,
+                prazo: Math.max(0, parseInt(entry.prazo_dias, 10) || 0)
+            };
+        }
+        if (!cfg.ativo || !cfg.taxas) return { pct: 0, prazo: defaultPrazo };
+        if (tipo === 'pix') return { pct: parseFloat(cfg.taxas.pix) || 0, prazo: defaultPrazo };
+        if (tipo === 'debito') return { pct: parseFloat(cfg.taxas.debito) || 0, prazo: defaultPrazo };
+        var cred = cfg.taxas.credito || {};
+        return { pct: parseFloat(cred[p] || cred[String(p)]) || 0, prazo: defaultPrazo };
+    }
+
+    function obterTaxaPctMaq(forma, parcelas, bandeira) {
+        return obterTaxaInfoMaq(forma, parcelas, bandeira).pct;
     }
 
     function buildParcelasOptions(selected) {
@@ -2475,12 +2495,21 @@ $fatMaqCfg = Faturamento_lib::getConfigTaxasMaquininha($this->db);
 
     function syncParcelasVisibility($row) {
         var forma = $row.find('.fat-pag-forma').val();
-        var isCred = classificarFormaMaq(forma) === 'credito';
+        var tipo = classificarFormaMaq(forma);
+        var isCred = tipo === 'credito';
         var $parc = $row.find('.fat-pag-parcelas');
         if (isCred) {
             $parc.show();
         } else {
             $parc.val('1').hide();
+        }
+        var $band = $row.find('.fat-pag-bandeira');
+        if ($band.length) {
+            if (tipo === 'credito' || tipo === 'debito') {
+                $band.show();
+            } else {
+                $band.val('todas').hide();
+            }
         }
     }
 
@@ -2491,16 +2520,18 @@ $fatMaqCfg = Faturamento_lib::getConfigTaxasMaquininha($this->db);
             var $row = $(this);
             var forma = $row.find('.fat-pag-forma').val();
             var parcelas = parseInt($row.find('.fat-pag-parcelas').val(), 10) || 1;
+            var bandeira = $row.find('.fat-pag-bandeira').val() || 'todas';
             var val = parseMoney($row.find('.fat-pag-valor').val());
             s += val;
             if (forma === 'Dinheiro') din += val;
             if (val > 0.004) {
-                var pct = obterTaxaPctMaq(forma, parcelas);
-                if (pct > 0 && pct < 100) {
-                    var tx = r2(val * pct / 100);
+                var info = obterTaxaInfoMaq(forma, parcelas, bandeira);
+                if (info.pct > 0 && info.pct < 100) {
+                    var tx = r2(val * info.pct / 100);
                     taxaSimulada += tx;
                     var tag = classificarFormaMaq(forma) === 'credito' ? ('Crédito ' + parcelas + 'x') : forma;
-                    detalhes.push(tag + ' · ' + pct.toFixed(2).replace('.', ',') + '%');
+                    var prazoTxt = info.prazo > 0 ? (' · D+' + info.prazo) : ' · D+0';
+                    detalhes.push(tag + ' · ' + info.pct.toFixed(2).replace('.', ',') + '%' + prazoTxt);
                 }
             }
         });
@@ -2518,10 +2549,21 @@ $fatMaqCfg = Faturamento_lib::getConfigTaxasMaquininha($this->db);
         var opts = FAT.formas.map(function (f) {
             return '<option value="' + esc(f) + '"' + (f === forma ? ' selected' : '') + '>' + esc(f) + '</option>';
         }).join('');
-        var isCred = classificarFormaMaq(forma) === 'credito';
+        var tipo = classificarFormaMaq(forma);
+        var isCred = tipo === 'credito';
+        var showBand = !!(FAT.maquininha && FAT.maquininha.tem_bandeiras_custom);
+        var bandHtml = showBand
+            ? '<select name="pag_bandeira[]" class="fat-pag-bandeira" aria-label="Bandeira"' + ((tipo === 'credito' || tipo === 'debito') ? '' : ' style="display:none;"') + '>' +
+                '<option value="todas">Todas</option>' +
+                '<option value="visa_master">Visa/Master</option>' +
+                '<option value="elo">Elo</option>' +
+                '<option value="hiper_amex">Hiper/Amex</option>' +
+              '</select>'
+            : '<input type="hidden" name="pag_bandeira[]" class="fat-pag-bandeira" value="todas">';
         var valStr = valor > 0 ? fmtInput(valor) : '';
         var $row = $('<div class="fat-pag-row">' +
             '<select name="pag_forma[]" class="fat-pag-forma">' + opts + '</select>' +
+            bandHtml +
             '<select name="pag_parcelas[]" class="fat-pag-parcelas" aria-label="Parcelas no cartão"' + (isCred ? '' : ' style="display:none;"') + '>' + buildParcelasOptions(parcelas || 1) + '</select>' +
             '<input type="text" inputmode="numeric" class="fat-pag-valor" name="pag_valor[]" placeholder="0,00" value="' + valStr + '">' +
             '<button type="button" class="fat-rm" title="Remover"><i class="bx bx-x"></i></button></div>');

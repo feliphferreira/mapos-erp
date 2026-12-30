@@ -97,12 +97,29 @@
     window.addEventListener('resize', updateVh);
 
     // Move modais para body (Bootstrap 2 z-index safe)
-    ['#cpModalTitulo', '#cpModalPagar', '#cpModalRec', '#cpModalForn', '#cpModalSimple'].forEach(function (sel) {
+    ['#cpModalTitulo', '#cpModalPagar', '#cpModalRec', '#cpModalSimple'].forEach(function (sel) {
         var el = document.querySelector(sel);
         if (el && el.parentNode !== document.body) {
             document.body.appendChild(el);
         }
     });
+
+    function setModalTab(tab) {
+        $('#cpTitModalTabs .cp-mtab-btn').removeClass('is-active');
+        $('#cpTitModalTabs .cp-mtab-btn[data-cp-mtab="' + tab + '"]').addClass('is-active');
+        $('#cpFormTitulo .cp-mtab-pane').removeClass('is-active');
+        $('#cpFormTitulo .cp-mtab-pane[data-cp-mpane="' + tab + '"]').addClass('is-active');
+    }
+
+    function resetFileDrop(inputId) {
+        var el = document.getElementById(inputId);
+        if (el) el.value = '';
+        var $wrap = $('.cp-file-drop[data-file-drop="' + inputId + '"]');
+        $wrap.removeClass('has-file');
+        var defaultTxt = inputId === 'cpPayComprovante' ? 'Anexar comprovante' : 'Selecionar PDF ou imagem';
+        $wrap.find('.cp-file-name').text(defaultTxt);
+        $wrap.find('.cp-file-clear').hide();
+    }
 
     function setTab(tabName) {
         var $bar = $('#cpTabsBar');
@@ -284,29 +301,6 @@
         });
     }
 
-    function renderFornecedores() {
-        var $l = $('#cpFornList').empty();
-        if (!state.fornecedores.length) {
-            $l.html('<div class="cp-empty">Nenhum fornecedor cadastrado.</div>');
-            return;
-        }
-        state.fornecedores.forEach(function (f) {
-            var info = [];
-            if (f.documento) info.push(f.documento);
-            if (f.celular || f.telefone) info.push(f.celular || f.telefone);
-            if (f.chave_pix) info.push('PIX: ' + f.chave_pix);
-            var acts = '';
-            if (f.chave_pix) acts += '<button type="button" class="cp-icon-btn cp-btn-copy-pix" data-pix="' + esc(f.chave_pix) + '" title="Copiar chave PIX"><i class="bx bx-copy"></i></button>';
-            if (cfg.perms.edit) acts += '<button type="button" class="cp-icon-btn cp-btn-edit-forn" data-id="' + f.id + '" title="Editar"><i class="bx bx-edit-alt"></i></button>';
-            $l.append(
-                '<div class="cp-simple-item">'
-                + '<div style="min-width:0;"><div class="cp-desc-main">' + esc(f.nome) + '</div><div class="cp-desc-sub">' + esc(info.join(' • ') || 'Sem dados complementares') + '</div><div class="cp-desc-sub">Aberto: <strong>' + money(f.total_aberto) + '</strong> • Pago: <strong>' + money(f.total_pago) + '</strong></div></div>'
-                + '<div class="cp-row-actions">' + acts + '</div>'
-                + '</div>'
-            );
-        });
-    }
-
     function renderCategoriasECentros() {
         var $c = $('#cpCatList').empty();
         state.categorias.forEach(function (cat) {
@@ -342,7 +336,6 @@
             categoria_id: $('#cpFilCategoria').val() || '',
             centro_custo_id: $('#cpFilCentro').val() || '',
             fornecedor_id: $('#cpFilFornecedor').val() || '',
-            busca_forn: ($('#cpBuscaForn').val() || '').trim(),
             pagina: String(state.pagina)
         });
         $.getJSON(cfg.urls.dados + '?' + qs.toString(), function (res) {
@@ -356,7 +349,6 @@
             renderSelectOptions();
             renderTitulos(res.total || 0, res.pagina || 1, res.paginas || 1);
             renderRecorrencias();
-            renderFornecedores();
             renderCategoriasECentros();
             if (typeof cb === 'function') cb();
         });
@@ -387,7 +379,7 @@
             $('#cpPayData').val(new Date().toISOString().slice(0, 10));
             $('#cpPayForma').val(t.forma_pgto || 'PIX');
             $('#cpPayObs').val('');
-            $('#cpPayComprovante').val('');
+            resetFileDrop('cpPayComprovante');
             setMoneyInput('#cpPayPrincipal', t.saldo_restante > 0 ? t.saldo_restante : 0, true);
             setMoneyInput('#cpPayJuros', 0, true);
             setMoneyInput('#cpPayMulta', 0, true);
@@ -431,6 +423,23 @@
 
     // Eventos UI
     $(document).on('click', '#cpTabsBar .cp-tab-btn', function () { setTab($(this).attr('data-cp-tab')); });
+    $(document).on('click', '#cpTitModalTabs .cp-mtab-btn', function () { setModalTab($(this).attr('data-cp-mtab')); });
+    $(document).on('change', '.cp-file-input', function () {
+        var id = this.id;
+        var $wrap = $('.cp-file-drop[data-file-drop="' + id + '"]');
+        var file = this.files && this.files[0];
+        if (file) {
+            $wrap.addClass('has-file');
+            $wrap.find('.cp-file-name').text(file.name);
+            $wrap.find('.cp-file-clear').show();
+        } else {
+            resetFileDrop(id);
+        }
+    });
+    $(document).on('click', '.cp-file-clear', function (e) {
+        e.preventDefault();
+        resetFileDrop($(this).attr('data-clear-file'));
+    });
     $(document).on('click', '.cp-kpi-card', function () {
         setTab('titulos');
         $('#cpFilStatus').val($(this).attr('data-cp-kpi'));
@@ -440,8 +449,6 @@
     $('#cpBtnFiltrar').on('click', function () { state.pagina = 1; loadDados(); });
     $('#cpFilStatus, #cpFilCategoria, #cpFilCentro, #cpFilFornecedor').on('change', function () { state.pagina = 1; loadDados(); });
     $('#cpFilBusca').on('keydown', function (e) { if (e.key === 'Enter') { state.pagina = 1; loadDados(); } });
-    var fornTimer = null;
-    $('#cpBuscaForn').on('input', function () { clearTimeout(fornTimer); fornTimer = setTimeout(loadDados, 250); });
     $(document).on('click', '.cp-pg-btn', function () {
         var pg = parseInt($(this).attr('data-pg'), 10);
         if (pg >= 1) { state.pagina = pg; loadDados(); }
@@ -479,6 +486,8 @@
         $('#cpParcelasRow, #cpJaPagoWrap').show();
         $('#cpTitVenc').val(new Date().toISOString().slice(0, 10));
         setMoneyInput('#cpTitValor', 0, false);
+        resetFileDrop('cpTitAnexo');
+        setModalTab('dados');
         updateVh();
         $('#cpModalTitulo').modal('show');
     });
@@ -545,6 +554,8 @@
             $('#cpTitPix').val(t.chave_pix || '');
             $('#cpTitObs').val(t.observacoes || '');
             $('#cpParcelasRow, #cpJaPagoWrap').hide();
+            resetFileDrop('cpTitAnexo');
+            setModalTab('dados');
             updateVh();
             $('#cpModalTitulo').modal('show');
         });
@@ -632,7 +643,12 @@
         if (!ids.length) return;
         if (!confirm('Quitar ' + ids.length + ' título(s) selecionado(s) pelo saldo integral?')) return;
         var csrf = getCsrfField();
-        var data = { ids: ids.join(','), data_pagamento: $('#cpBatchData').val(), forma_pgto: $('#cpBatchForma').val() };
+        var data = {
+            ids: ids.join(','),
+            data_pagamento: $('#cpBatchData').val(),
+            forma_pgto: $('#cpBatchForma').val(),
+            conta_id: $('#cpBatchContaId').val() || ''
+        };
         if (csrf.value) data[csrf.name] = csrf.value;
         $.post(cfg.urls.pagarLote, data, function (res) {
             updateCsrf(res);
@@ -721,45 +737,6 @@
             updateCsrf(res);
             toast((res && res.message) || 'Removido.', 'success');
             loadDados();
-        }, 'json');
-    });
-
-    // Fornecedores
-    $('#cpBtnNovoForn').on('click', function () {
-        $('#cpFormForn')[0].reset();
-        $('#cpFornId').val('');
-        updateVh();
-        $('#cpModalForn').modal('show');
-    });
-    $(document).on('click', '.cp-btn-edit-forn', function () {
-        var id = Number($(this).attr('data-id'));
-        var f = state.fornecedores.find(function (x) { return x.id === id; });
-        if (!f) return;
-        $('#cpFornId').val(f.id);
-        $('#cpFornNome').val(f.nome);
-        $('#cpFornRazao').val(f.razao_social || '');
-        $('#cpFornDoc').val(f.documento || '');
-        $('#cpFornIe').val(f.inscricao_estadual || '');
-        $('#cpFornPrazo').val(f.prazo_padrao_dias || 30);
-        $('#cpFornTel').val(f.telefone || '');
-        $('#cpFornCel').val(f.celular || '');
-        $('#cpFornPix').val(f.chave_pix || '');
-        $('#cpFornBanco').val(f.banco_info || '');
-        $('#cpFornEmail').val(f.email || '');
-        updateVh();
-        $('#cpModalForn').modal('show');
-    });
-    $('#cpBtnSalvarForn').on('click', function () {
-        var csrf = getCsrfField();
-        var data = $('#cpFormForn').serializeArray();
-        if (csrf.value) data.push({ name: csrf.name, value: csrf.value });
-        $.post(cfg.urls.salvarFornecedor, data, function (res) {
-            updateCsrf(res);
-            if (res && res.ok) {
-                $('#cpModalForn').modal('hide');
-                toast(res.message || 'Fornecedor salvo!', 'success');
-                loadDados();
-            } else toast((res && res.message) || 'Erro.', 'error');
         }, 'json');
     });
 

@@ -127,7 +127,7 @@ class Faturamento_lib
     }
 
     /**
-     * Lê a configuração atual de taxas da maquininha da tabela `configuracoes`.
+     * Lê a configuração atual de taxas da maquininha (preferindo `financeiro_taxas_pagamento` com fallback em `configuracoes`).
      */
     public static function getConfigTaxasMaquininha($db = null): array
     {
@@ -137,6 +137,8 @@ class Faturamento_lib
         }
         $ativo = true;
         $taxas = self::getDefaultTaxasMaquininha();
+        $bandeiras = [];
+        $temBandeirasCustom = false;
 
         if ($db && $db->table_exists('configuracoes')) {
             $rows = $db->select('config, valor')
@@ -153,9 +155,45 @@ class Faturamento_lib
             }
         }
 
+        if ($db && $db->table_exists('financeiro_taxas_pagamento')) {
+            $tRows = $db->where('ativo', 1)->get('financeiro_taxas_pagamento')->result_array();
+            if (! empty($tRows)) {
+                foreach ($tRows as $tr) {
+                    $b = (string) ($tr['bandeira'] ?: 'todas');
+                    $f = (string) $tr['forma'];
+                    $p = $f === 'credito' ? max(1, min(12, (int) $tr['parcelas'])) : 1;
+                    $pct = round(max(0.0, min(99.99, (float) $tr['taxa_pct'])), 2);
+                    $prazo = max(0, (int) ($tr['prazo_dias'] ?? ($f === 'pix' ? 0 : ($f === 'debito' ? 1 : 30))));
+                    $contaDest = ! empty($tr['conta_destino_id']) ? (int) $tr['conta_destino_id'] : null;
+
+                    $bandeiras[$b][$f][$p] = [
+                        'taxa_pct' => $pct,
+                        'prazo_dias' => $prazo,
+                        'conta_destino_id' => $contaDest,
+                    ];
+
+                    if ($b === 'todas') {
+                        if ($f === 'pix') {
+                            $taxas['pix'] = $pct;
+                        } elseif ($f === 'debito') {
+                            $taxas['debito'] = $pct;
+                        } elseif ($f === 'credito') {
+                            $taxas['credito'][$p] = $pct;
+                        }
+                    } else {
+                        if ($pct > 0) {
+                            $temBandeirasCustom = true;
+                        }
+                    }
+                }
+            }
+        }
+
         return [
             'ativo' => $ativo,
             'taxas' => $taxas,
+            'bandeiras' => $bandeiras,
+            'tem_bandeiras_custom' => $temBandeirasCustom,
         ];
     }
 
@@ -188,45 +226,74 @@ class Faturamento_lib
     }
 
     /**
-     * Calcula parcelas, alíquota (%) e valor retido pela maquininha sem alterar o valor cobrado do cliente.
+     * Calcula parcelas, bandeira, alíquota (%), prazo de repasse e valor retido pela maquininha sem alterar o valor cobrado do cliente.
      */
-    public static function calcularTaxaMaquininha($forma, $parcelas, $valorBase, $config = null): array
+    public static function calcularTaxaMaquininha($forma, $parcelas, $valorBase, $config = null, string $bandeira = 'todas'): array
     {
         $cfg = is_array($config) ? $config : self::getConfigTaxasMaquininha();
         $ativo = ! empty($cfg['ativo']);
         $taxas = isset($cfg['taxas']) && is_array($cfg['taxas'])
             ? self::normalizarTaxasMaquininha($cfg['taxas'])
             : self::getDefaultTaxasMaquininha();
+        $bandeirasMap = isset($cfg['bandeiras']) && is_array($cfg['bandeiras']) ? $cfg['bandeiras'] : [];
 
+        $bandeiraNorm = trim(strtolower($bandeira)) ?: 'todas';
         $tipoForma = self::classificarFormaMaquininha((string) $forma);
         $parcelasCartao = null;
         $taxaPct = 0.0;
+        $prazoDias = ($tipoForma === 'pix') ? 0 : (($tipoForma === 'debito') ? 1 : (($tipoForma === 'credito') ? 30 : 0));
+        $contaDestinoId = null;
 
-        if ($tipoForma === 'credito') {
-            $p = max(1, min(12, (int) ($parcelas ?: 1)));
-            $parcelasCartao = $p;
-            if ($ativo) {
-                $taxaPct = (float) ($taxas['credito'][$p] ?? 0.0);
+        if ($tipoForma !== '') {
+            $pLookup = 1;
+            if ($tipoForma === 'credito') {
+                $p = max(1, min(12, (int) ($parcelas ?: 1)));
+                $parcelasCartao = $p;
+                $pLookup = $p;
             }
-        } elseif ($tipoForma === 'debito') {
-            if ($ativo) {
-                $taxaPct = (float) ($taxas['debito'] ?? 0.0);
+
+            $entry = null;
+            if ($bandeiraNorm !== 'todas' && isset($bandeirasMap[$bandeiraNorm][$tipoForma][$pLookup])) {
+                $cand = $bandeirasMap[$bandeiraNorm][$tipoForma][$pLookup];
+                if ((float) ($cand['taxa_pct'] ?? 0) > 0 || ! empty($cand['conta_destino_id'])) {
+                    $entry = $cand;
+                }
             }
-        } elseif ($tipoForma === 'pix') {
-            if ($ativo) {
-                $taxaPct = (float) ($taxas['pix'] ?? 0.0);
+            if ($entry === null && isset($bandeirasMap['todas'][$tipoForma][$pLookup])) {
+                $entry = $bandeirasMap['todas'][$tipoForma][$pLookup];
+            }
+
+            if ($entry !== null) {
+                $prazoDias = max(0, (int) ($entry['prazo_dias'] ?? $prazoDias));
+                $contaDestinoId = ! empty($entry['conta_destino_id']) ? (int) $entry['conta_destino_id'] : null;
+                if ($ativo) {
+                    $taxaPct = (float) ($entry['taxa_pct'] ?? 0.0);
+                }
+            } elseif ($ativo) {
+                if ($tipoForma === 'credito') {
+                    $taxaPct = (float) ($taxas['credito'][$pLookup] ?? 0.0);
+                } elseif ($tipoForma === 'debito') {
+                    $taxaPct = (float) ($taxas['debito'] ?? 0.0);
+                } elseif ($tipoForma === 'pix') {
+                    $taxaPct = (float) ($taxas['pix'] ?? 0.0);
+                }
             }
         }
 
         $base = max(0.0, (float) $valorBase);
         $taxaValor = $taxaPct > 0 ? round($base * $taxaPct / 100, 2) : 0.0;
         $liquidoReal = round(max(0.0, $base - $taxaValor), 2);
+        $dataRepasse = date('Y-m-d', strtotime('+' . $prazoDias . ' days'));
 
         return [
             'parcelas_cartao' => $parcelasCartao,
+            'bandeira' => $tipoForma !== '' ? $bandeiraNorm : null,
             'taxa_pct' => round($taxaPct, 2),
             'taxa_valor' => $taxaValor,
             'valor_liquido_real' => $liquidoReal,
+            'prazo_dias' => $prazoDias,
+            'data_repasse_prevista' => $tipoForma !== '' ? $dataRepasse : null,
+            'conta_destino_id' => $contaDestinoId,
         ];
     }
 
@@ -391,6 +458,7 @@ class Faturamento_lib
         $formas = (array) $in->post('pag_forma');
         $valores = (array) $in->post('pag_valor');
         $parcelasPost = (array) $in->post('pag_parcelas');
+        $bandeirasPost = (array) $in->post('pag_bandeira');
         $pagamentos = [];
         $pago = 0;
         $totalDinheiro = 0;
@@ -400,9 +468,10 @@ class Faturamento_lib
                 continue;
             }
             $forma = trim(strip_tags((string) $forma)) ?: 'Dinheiro';
-            $isCreditoForma = self::classificarFormaMaquininha($forma) === 'credito';
-            $parcelasItem = $isCreditoForma ? max(1, min(12, (int) ($parcelasPost[$i] ?? 1))) : null;
-            $pagamentos[] = ['forma' => $forma, 'valor' => $v, 'parcelas' => $parcelasItem];
+            $tipoMaq = self::classificarFormaMaquininha($forma);
+            $parcelasItem = $tipoMaq === 'credito' ? max(1, min(12, (int) ($parcelasPost[$i] ?? 1))) : null;
+            $bandeiraItem = $tipoMaq !== '' ? (trim(strtolower((string) ($bandeirasPost[$i] ?? 'todas'))) ?: 'todas') : 'todas';
+            $pagamentos[] = ['forma' => $forma, 'valor' => $v, 'parcelas' => $parcelasItem, 'bandeira' => $bandeiraItem];
             $pago += $v;
             if ($forma === 'Dinheiro') {
                 $totalDinheiro += $v;
@@ -467,6 +536,7 @@ class Faturamento_lib
                 'liquido' => $p['valor'],
                 'forma' => $p['forma'],
                 'parcelas' => $p['parcelas'] ?? null,
+                'bandeira' => $p['bandeira'] ?? 'todas',
                 'vencimento' => $dataPagamento,
                 'pagamento' => $dataPagamento,
                 'baixado' => 1,
@@ -547,6 +617,17 @@ class Faturamento_lib
         $repassarTaxa = ((string) $in->post('repassar_taxa_maquininha') === '1') && ! empty($maqCfg['ativo']);
         $hasOsIdCol = $this->CI->db->field_exists('os_id', 'lancamentos');
         $hasMaqCols = $this->CI->db->field_exists('taxa_maquininha_valor', 'lancamentos');
+        $hasCaixaCol = $this->CI->db->field_exists('caixa_id', 'lancamentos');
+        $hasBandeiraCol = $this->CI->db->field_exists('bandeira_cartao', 'lancamentos');
+        $hasRepasseCol = $this->CI->db->field_exists('data_repasse_prevista', 'lancamentos');
+        $hasContasCol = $this->CI->db->field_exists('conta_id', 'lancamentos');
+        $caixaIdCtx = ! empty($ctx['caixa_id']) ? (int) $ctx['caixa_id'] : null;
+        $contaIdPadraoCtx = ! empty($ctx['conta_id']) ? (int) $ctx['conta_id'] : (! empty($ctx['contas_id']) ? (int) $ctx['contas_id'] : null);
+        $caixaContaIdCtx = ! empty($ctx['caixa_conta_id']) ? (int) $ctx['caixa_conta_id'] : null;
+        if (! $contaIdPadraoCtx && $hasContasCol && $this->CI->db->table_exists('financeiro_contas')) {
+            $cPad = $this->CI->db->select('id')->where('ativo', 1)->order_by('padrao', 'DESC')->order_by('id', 'ASC')->limit(1)->get('financeiro_contas')->row();
+            $contaIdPadraoCtx = $cPad ? (int) $cPad->id : null;
+        }
         foreach ($itens as $idx => $it) {
             if ($idx === $n - 1) {
                 $brutoItem = round($brutoRestante, 2);
@@ -572,10 +653,23 @@ class Faturamento_lib
                 'observacoes' => $obs,
                 'usuarios_id' => $this->CI->session->userdata('id_admin'),
             ];
+            if ($hasCaixaCol && $caixaIdCtx) {
+                $data['caixa_id'] = $caixaIdCtx;
+            }
+            $contaItem = null;
             if ($hasMaqCols) {
                 if (! empty($it['baixado']) && empty($it['is_credito'])) {
-                    $calcMaq = self::calcularTaxaMaquininha($it['forma'], $it['parcelas'] ?? null, $it['liquido'], $maqCfg);
+                    $calcMaq = self::calcularTaxaMaquininha($it['forma'], $it['parcelas'] ?? null, $it['liquido'], $maqCfg, (string) ($it['bandeira'] ?? 'todas'));
                     $data['parcelas_cartao'] = $calcMaq['parcelas_cartao'];
+                    if ($hasBandeiraCol) {
+                        $data['bandeira_cartao'] = $calcMaq['bandeira'];
+                    }
+                    if ($hasRepasseCol) {
+                        $data['data_repasse_prevista'] = $calcMaq['data_repasse_prevista'];
+                    }
+                    if (! empty($calcMaq['conta_destino_id'])) {
+                        $contaItem = (int) $calcMaq['conta_destino_id'];
+                    }
                     if ($repassarTaxa && $calcMaq['taxa_pct'] > 0) {
                         $data['taxa_maquininha_pct'] = 0.00;
                         $data['taxa_maquininha_valor'] = 0.00;
@@ -593,6 +687,14 @@ class Faturamento_lib
                     $data['parcelas_cartao'] = null;
                     $data['taxa_maquininha_pct'] = 0.00;
                     $data['taxa_maquininha_valor'] = 0.00;
+                }
+            }
+            if ($hasContasCol && ! empty($it['baixado']) && empty($it['is_credito'])) {
+                if (! $contaItem && stripos((string) $it['forma'], 'dinheiro') !== false && $caixaContaIdCtx) {
+                    $contaItem = $caixaContaIdCtx;
+                }
+                if ($contaItem || $contaIdPadraoCtx) {
+                    $data['conta_id'] = $contaItem ?: $contaIdPadraoCtx;
                 }
             }
             if (! empty($ctx['vendas_id'])) {

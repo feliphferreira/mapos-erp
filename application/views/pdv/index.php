@@ -64,6 +64,10 @@ $podeSalvarVendaNova = $podeVender;
                 <span class="pdv-status-dot"></span>
                 <span id="pdvCaixaBadgeText">Livre</span>
             </span>
+            <button type="button" class="pdv-turno-chip <?= ! empty($caixaAberto) ? 'is-open' : 'is-closed' ?>" id="pdvBtnTurnoCaixa" title="Controle de turno de caixa">
+                <i class="bx <?= ! empty($caixaAberto) ? 'bx-lock-open-alt' : 'bx-lock-alt' ?>"></i>
+                <span id="pdvBtnTurnoText"><?= ! empty($caixaAberto) ? ('Caixa #' . (int) $caixaAberto['id']) : 'Abrir Caixa' ?></span>
+            </button>
             <span class="pdv-operator-chip pdv-desk-only" title="Operador logado">
                 <i class='bx bx-id-card'></i>
                 <span><?= htmlspecialchars($operadorNome, ENT_QUOTES, 'UTF-8') ?></span>
@@ -101,6 +105,9 @@ $podeSalvarVendaNova = $podeVender;
                     <span class="pdv-cfg-dot" id="pdvCfgAutoDotMob" style="display:none;" aria-hidden="true"></span>
                 </button>
                 <div class="pdv-top-popover" id="pdvTopPopover" role="menu" aria-hidden="true">
+                    <button type="button" class="pdv-pop-item js-pdv-open-turno" role="menuitem">
+                        <i class='bx bx-wallet-alt'></i><span>Controle de Caixa</span>
+                    </button>
                     <button type="button" class="pdv-pop-item js-pdv-open-recentes" role="menuitem">
                         <i class='bx bx-history'></i><span>Últimas Vendas</span>
                     </button>
@@ -793,6 +800,133 @@ $podeSalvarVendaNova = $podeVender;
     </div>
 </div>
 
+<!-- Modal Controle de Caixa por Turno (Zero-Scroll + Conferência Cega) -->
+<div id="pdvModalCaixa" class="modal hide fade pdv-modal pdv-caixa-modal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-header">
+        <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
+        <h3><i class='bx bx-wallet-alt'></i> <span id="pdvCxModalTitle">Controle de Caixa</span></h3>
+    </div>
+    <div class="modal-body pdv-cx-body">
+        <!-- Estado: Fechado (Abrir turno) -->
+        <div id="pdvCxPaneAbrir">
+            <div class="pdv-cx-card">
+                <div class="pdv-cx-info">
+                    <i class="bx bx-info-circle"></i>
+                    <span>Informe o fundo de troco inicial da gaveta para iniciar o turno.</span>
+                </div>
+                <div class="pdv-cx-grid">
+                    <div class="pdv-cx-field">
+                        <label for="pdvCxFundo">Fundo de Troco</label>
+                        <input type="text" id="pdvCxFundo" class="money" data-money-input="1" data-allow-zero="1" inputmode="numeric" value="0,00" />
+                    </div>
+                    <div class="pdv-cx-field">
+                        <label for="pdvCxConta">Carteira / Gaveta</label>
+                        <select id="pdvCxConta">
+                            <?php foreach (($contasAtivas ?? []) as $ctPdv) : ?>
+                                <option value="<?= (int) $ctPdv['id'] ?>" <?= ($ctPdv['tipo'] ?? '') === 'caixa' ? 'selected' : '' ?>><?= htmlspecialchars((string) $ctPdv['nome'], ENT_QUOTES, 'UTF-8') ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="pdv-cx-field is-full">
+                        <label for="pdvCxObsAbrir">Observação</label>
+                        <input type="text" id="pdvCxObsAbrir" placeholder="Opcional" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estado: Aberto (Abas Sangria/Suprimento e Fechamento Cego) -->
+        <div id="pdvCxPaneAberto" style="display:none;">
+            <div class="pdv-cx-tabs">
+                <button type="button" class="pdv-cx-tab is-active" data-cx-tab="mov">
+                    <i class="bx bx-transfer-alt"></i> Sangria / Suprimento
+                </button>
+                <button type="button" class="pdv-cx-tab" data-cx-tab="fechar">
+                    <i class="bx bx-lock-alt"></i> Fechar Caixa
+                </button>
+            </div>
+
+            <div class="pdv-cx-subpane is-active" data-cx-pane="mov">
+                <div class="pdv-cx-card">
+                    <div class="pdv-cx-summary" id="pdvCxOpenSummary"></div>
+                    <div class="pdv-cx-grid">
+                        <div class="pdv-cx-field">
+                            <label for="pdvCxMovTipo">Tipo</label>
+                            <select id="pdvCxMovTipo">
+                                <option value="sangria">Sangria — Retirada</option>
+                                <option value="suprimento">Suprimento — Reforço</option>
+                            </select>
+                        </div>
+                        <div class="pdv-cx-field">
+                            <label for="pdvCxMovValor">Valor *</label>
+                            <input type="text" id="pdvCxMovValor" class="money" data-money-input="1" inputmode="numeric" placeholder="0,00" />
+                        </div>
+                        <div class="pdv-cx-field">
+                            <label for="pdvCxMovForma">Forma</label>
+                            <select id="pdvCxMovForma">
+                                <option value="Dinheiro">Dinheiro</option>
+                                <option value="PIX">PIX</option>
+                            </select>
+                        </div>
+                        <div class="pdv-cx-field">
+                            <label for="pdvCxMovMotivo">Motivo obrigatório *</label>
+                            <input type="text" id="pdvCxMovMotivo" placeholder="Ex.: Pagamento motoboy, reforço troco" />
+                        </div>
+                    </div>
+                </div>
+                <div class="pdv-cx-card" id="pdvCxMovHistCard" style="margin-top:10px;">
+                    <div class="pdv-cx-sec-title">Movimentações do turno</div>
+                    <div id="pdvCxMovList" class="pdv-cx-mov-list"></div>
+                </div>
+            </div>
+
+            <div class="pdv-cx-subpane" data-cx-pane="fechar">
+                <div class="pdv-cx-card">
+                    <div class="pdv-cx-info is-warn">
+                        <i class="bx bx-hide"></i>
+                        <span>Conferência cega: informe o valor contado por forma de pagamento. O saldo esperado será revelado ao confirmar o fechamento.</span>
+                    </div>
+                    <div class="pdv-cx-grid">
+                        <div class="pdv-cx-field"><label for="pdvCntDinheiro">Dinheiro contado</label><input type="text" id="pdvCntDinheiro" class="money" data-money-input="1" data-allow-zero="1" inputmode="numeric" value="0,00" /></div>
+                        <div class="pdv-cx-field"><label for="pdvCntPix">PIX contado</label><input type="text" id="pdvCntPix" class="money" data-money-input="1" data-allow-zero="1" inputmode="numeric" value="0,00" /></div>
+                        <div class="pdv-cx-field"><label for="pdvCntDebito">Débito contado</label><input type="text" id="pdvCntDebito" class="money" data-money-input="1" data-allow-zero="1" inputmode="numeric" value="0,00" /></div>
+                        <div class="pdv-cx-field"><label for="pdvCntCredito">Crédito contado</label><input type="text" id="pdvCntCredito" class="money" data-money-input="1" data-allow-zero="1" inputmode="numeric" value="0,00" /></div>
+                        <div class="pdv-cx-field"><label for="pdvCntOutros">Outros</label><input type="text" id="pdvCntOutros" class="money" data-money-input="1" data-allow-zero="1" inputmode="numeric" value="0,00" /></div>
+                        <div class="pdv-cx-field"><label for="pdvCxObsFechar">Observação</label><input type="text" id="pdvCxObsFechar" placeholder="Opcional" /></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estado: Resultado pós-fechamento cego -->
+        <div id="pdvCxPaneResultado" style="display:none;">
+            <div class="pdv-cx-card" id="pdvCxResultContent"></div>
+        </div>
+    </div>
+    <div class="modal-footer pdv-cx-footer">
+        <button type="button" class="button btn btn-inverse pdv-modal-btn" data-dismiss="modal">
+            <span class="button__icon"><i class='bx bx-x'></i></span>
+            <span class="button__text2">Fechar</span>
+        </button>
+        <button type="button" class="button btn btn-success pdv-modal-btn" id="pdvCxBtnAbrir">
+            <span class="button__icon"><i class='bx bx-lock-open-alt'></i></span>
+            <span class="button__text2">Abrir Caixa</span>
+        </button>
+        <button type="button" class="button btn btn-primary pdv-modal-btn" id="pdvCxBtnMov" style="display:none;">
+            <span class="button__icon"><i class='bx bx-check'></i></span>
+            <span class="button__text2">Registrar</span>
+        </button>
+        <button type="button" class="button btn btn-danger pdv-modal-btn" id="pdvCxBtnFechar" style="display:none;">
+            <span class="button__icon"><i class='bx bx-lock-alt'></i></span>
+            <span class="button__text2">Confirmar Fechamento</span>
+        </button>
+        <a href="#" target="_blank" class="button btn btn-info pdv-modal-btn" id="pdvCxBtnComp" style="display:none;">
+            <span class="button__icon"><i class='bx bx-printer'></i></span>
+            <span class="button__text2">Comprovante</span>
+        </a>
+    </div>
+</div>
+
 <?php
 $fat = [
     'modo' => 'pdv',
@@ -825,6 +959,12 @@ window.MAPOS_PDV_CONFIG = {
     urlExcluirVenda: <?= json_encode(site_url('pdv/excluirVenda')) ?>,
     urlUltimasVendas: <?= json_encode(site_url('pdv/ultimasVendas')) ?>,
     urlSalvarConfig: <?= json_encode(site_url('pdv/salvarConfig')) ?>,
+    urlCaixaStatus: <?= json_encode(site_url('pdv/caixaStatus')) ?>,
+    urlAbrirCaixa: <?= json_encode(site_url('pdv/abrirCaixa')) ?>,
+    urlMovimentarCaixa: <?= json_encode(site_url('pdv/movimentarCaixa')) ?>,
+    urlFecharCaixa: <?= json_encode(site_url('pdv/fecharCaixa')) ?>,
+    caixaAberto: <?= json_encode($caixaAberto ?? null) ?>,
+    exigirCaixaAberto: <?= json_encode(! empty($exigirCaixaAberto)) ?>,
     urlSw: <?= json_encode(base_url('pdv-sw.js')) ?>,
     urlBarcodeFallback: <?= json_encode(base_url('assets/js/zxing-browser.min.js?v=' . $zxingVer)) ?>,
     swScope: <?= json_encode(base_url()) ?>,

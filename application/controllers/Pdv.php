@@ -45,7 +45,12 @@ class Pdv extends MY_Controller
         $this->data['podeFaturar'] = $this->permission->checkPermission($this->session->userdata('permissao'), 'faturarVenda');
         $this->data['podeDesconto'] = $this->permission->checkPermission($this->session->userdata('permissao'), 'darDesconto');
         $this->data['maxDescontoPct'] = $this->permission->getMaxDescontoPct();
-        $this->data['usuarioId'] = (int) $this->session->userdata('id_admin');
+        $this->load->model('tesouraria_model');
+        $uidPdv = (int) $this->session->userdata('id_admin');
+        $this->data['caixaAberto'] = $this->tesouraria_model->obterCaixaAberto($uidPdv);
+        $this->data['exigirCaixaAberto'] = $this->tesouraria_model->exigirCaixaAbertoAtivo();
+        $this->data['contasAtivas'] = $this->tesouraria_model->listarContasAtivas();
+        $this->data['usuarioId'] = $uidPdv;
         $this->data['operadorNome'] = (string) ($this->session->userdata('nome_admin') ?: 'Operador');
         $this->data['pdvPrefs'] = $this->getPreferenciasPdvUsuario();
         $this->data['view'] = 'pdv/index';
@@ -238,6 +243,16 @@ class Pdv extends MY_Controller
         }
 
         $this->load->library('faturamento_lib');
+        $this->load->model('tesouraria_model');
+        $uidCaixaChk = (int) $this->session->userdata('id_admin');
+        $caixaAbertoAtual = $this->tesouraria_model->obterCaixaAberto($uidCaixaChk);
+        if ($this->tesouraria_model->exigirCaixaAbertoAtivo() && $caixaAbertoAtual === null) {
+            return $this->jsonResponse(422, [
+                'result' => false,
+                'require_open_caixa' => true,
+                'messages' => 'Abra um turno de caixa antes de finalizar a venda.',
+            ]);
+        }
 
         $rawItens = json_decode((string) $this->input->post('itens_json'), true);
         if (! is_array($rawItens) || empty($rawItens)) {
@@ -424,6 +439,8 @@ class Pdv extends MY_Controller
             'vendas_id' => $vendaId,
             'origem_tipo' => 'venda',
             'origem_id' => $vendaId,
+            'caixa_id' => $caixaAbertoAtual ? (int) $caixaAbertoAtual['id'] : null,
+            'caixa_conta_id' => ($caixaAbertoAtual && ! empty($caixaAbertoAtual['conta_id'])) ? (int) $caixaAbertoAtual['conta_id'] : null,
         ]);
 
         if (! $res['ok']) {
@@ -1233,6 +1250,121 @@ class Pdv extends MY_Controller
     private function limparTexto($val)
     {
         return trim(html_entity_decode(strip_tags((string) ($val ?? '')), ENT_QUOTES, 'UTF-8'));
+    }
+
+    // ==================== CAIXA POR TURNO (ETAPA 4.1) ====================
+
+    public function caixaStatus()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vPdv')) {
+            return $this->jsonResponse(403, ['result' => false, 'messages' => 'Sem permissão.']);
+        }
+        $this->load->model('tesouraria_model');
+        $uid = (int) $this->session->userdata('id_admin');
+
+        return $this->jsonResponse(200, [
+            'result' => true,
+            'caixa' => $this->tesouraria_model->obterCaixaAberto($uid),
+            'exigir_caixa_aberto' => $this->tesouraria_model->exigirCaixaAbertoAtivo(),
+            'contas' => $this->tesouraria_model->listarContasAtivas(),
+        ]);
+    }
+
+    public function abrirCaixa()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vPdv')) {
+            return $this->jsonResponse(403, ['result' => false, 'messages' => 'Sem permissão.']);
+        }
+        if (strtolower((string) $this->input->method()) !== 'post') {
+            return $this->jsonResponse(405, ['result' => false, 'messages' => 'Método não permitido.']);
+        }
+        $this->load->model('tesouraria_model');
+        $uid = (int) $this->session->userdata('id_admin');
+        $uNome = (string) ($this->session->userdata('nome_admin') ?: 'Operador');
+        $fundo = Tesouraria_model::parseMoney($this->input->post('saldo_abertura'));
+        $contaId = (int) $this->input->post('conta_id');
+        $obs = (string) $this->input->post('observacao');
+
+        $res = $this->tesouraria_model->abrirCaixa($uid, $uNome, $fundo, $contaId > 0 ? $contaId : null, $obs);
+        if (! empty($res['ok'])) {
+            log_info('Abriu caixa PDV #' . (int) ($res['caixa']['id'] ?? 0) . ' com fundo R$ ' . number_format($fundo, 2, ',', '.'));
+        }
+
+        return $this->jsonResponse(! empty($res['ok']) ? 200 : 422, [
+            'result' => ! empty($res['ok']),
+            'messages' => $res['message'] ?? '',
+            'caixa' => $res['caixa'] ?? null,
+        ]);
+    }
+
+    public function movimentarCaixa()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vPdv')) {
+            return $this->jsonResponse(403, ['result' => false, 'messages' => 'Sem permissão.']);
+        }
+        if (strtolower((string) $this->input->method()) !== 'post') {
+            return $this->jsonResponse(405, ['result' => false, 'messages' => 'Método não permitido.']);
+        }
+        $this->load->model('tesouraria_model');
+        $uid = (int) $this->session->userdata('id_admin');
+        $uNome = (string) ($this->session->userdata('nome_admin') ?: 'Operador');
+        $caixa = $this->tesouraria_model->obterCaixaAberto($uid);
+        if (! $caixa) {
+            return $this->jsonResponse(422, ['result' => false, 'messages' => 'Nenhum caixa aberto para movimentar.']);
+        }
+        $tipo = (string) $this->input->post('tipo');
+        $valor = Tesouraria_model::parseMoney($this->input->post('valor'));
+        $motivo = (string) $this->input->post('motivo');
+        $forma = (string) ($this->input->post('forma_pgto') ?: 'Dinheiro');
+
+        $res = $this->tesouraria_model->registrarMovimentacaoCaixa((int) $caixa['id'], $tipo, $valor, $motivo, $forma, $uid, $uNome);
+        if (! empty($res['ok'])) {
+            log_info('Registrou ' . $tipo . ' no caixa PDV #' . (int) $caixa['id'] . ' (R$ ' . number_format($valor, 2, ',', '.') . ') - Motivo: ' . $motivo);
+        }
+
+        return $this->jsonResponse(! empty($res['ok']) ? 200 : 422, [
+            'result' => ! empty($res['ok']),
+            'messages' => $res['message'] ?? '',
+            'caixa' => $res['caixa'] ?? null,
+        ]);
+    }
+
+    public function fecharCaixa()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vPdv')) {
+            return $this->jsonResponse(403, ['result' => false, 'messages' => 'Sem permissão.']);
+        }
+        if (strtolower((string) $this->input->method()) !== 'post') {
+            return $this->jsonResponse(405, ['result' => false, 'messages' => 'Método não permitido.']);
+        }
+        $this->load->model('tesouraria_model');
+        $uid = (int) $this->session->userdata('id_admin');
+        $uNome = (string) ($this->session->userdata('nome_admin') ?: 'Operador');
+        $caixa = $this->tesouraria_model->obterCaixaAberto($uid);
+        if (! $caixa) {
+            return $this->jsonResponse(422, ['result' => false, 'messages' => 'Nenhum caixa aberto para fechar.']);
+        }
+
+        $contado = [
+            'dinheiro' => $this->input->post('contado_dinheiro'),
+            'pix' => $this->input->post('contado_pix'),
+            'debito' => $this->input->post('contado_debito'),
+            'credito' => $this->input->post('contado_credito'),
+            'outros' => $this->input->post('contado_outros'),
+        ];
+        $obs = (string) $this->input->post('observacao');
+
+        $res = $this->tesouraria_model->fecharCaixaCego((int) $caixa['id'], $contado, $uid, $uNome, $obs);
+        if (! empty($res['ok'])) {
+            log_info('Fechou caixa PDV #' . (int) $caixa['id'] . ' (Conferência cega)');
+        }
+
+        return $this->jsonResponse(! empty($res['ok']) ? 200 : 422, [
+            'result' => ! empty($res['ok']),
+            'messages' => $res['message'] ?? '',
+            'relatorio' => $res['relatorio'] ?? null,
+            'url_comprovante' => site_url('tesouraria/comprovanteTurno/' . (int) $caixa['id']),
+        ]);
     }
 
     private function jsonResponse($status, array $payload)

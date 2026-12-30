@@ -2,7 +2,7 @@
 
 Sistema completo de gestão para assistências técnicas, lojas e prestadores de serviço — baseado no CodeIgniter 3 + PHP 8.3, com evolução contínua mantida por **Felipe Ferreira** (`feliphferreira/mapos-erp`).
 
-> **Versão atual:** `v5.1.10`  
+> **Versão atual:** `v5.1.11`  
 > **Compatibilidade:** PHP 8.3 • MySQL 8+ / MariaDB 10.6+
 
 ---
@@ -16,7 +16,8 @@ Sistema completo de gestão para assistências técnicas, lojas e prestadores de
 - **Histórico de Produtos e Estoque** com linha do tempo auditável por produto reunindo entradas, saídas, O.S., vendas, devoluções, ajustes manuais e transferências entre filiais.
 - **Central de Notificações Flutuante ERP** no canto inferior direito com bolinhas animadas por assunto (**Agenda**, **Pós-Serviço**, **Financeiro**, **Ordens de Serviço**, **Estoque Crítico** e **Pedidos de Clientes**), mini popup paginado, triagem rápida (**Adiar 2h** / **Visto hoje**), botão **WhatsApp de cobrança** no Financeiro, **preferências por usuário** (módulos visíveis, som discreto, alerta do navegador e atualização automática inteligente em segundo plano).
 - **Pedido de Compra & Conferência** com gestão de prioridades, pedidos de clientes, itens comprados e devoluções ao fornecedor.
-- **Contas a Pagar & Fornecedores** com leitura de linha digitável/boleto, parcelamento, despesas fixas recorrentes automáticas, baixa parcial com juros/multa/desconto, estorno auditado, anexos seguros, plano de contas, centros de custo e alertas na Central de Notificações.
+- **Contas a Pagar** com leitura de linha digitável/boleto, parcelamento, despesas fixas recorrentes automáticas, baixa parcial com juros/multa/desconto, estorno auditado, anexos seguros, plano de contas, centros de custo, modal Zero-Scroll com abas e alertas na Central de Notificações.
+- **Caixa & Bancos (Tesouraria)** com carteiras bancárias e saldo real, transferências neutras no DRE, turnos de caixa no PDV (sangria/suprimento com motivo obrigatório, conferência cega e comprovante térmico/A4), taxas de maquininha MDR por bandeira/parcela/prazo, conciliação bancária OFX/CSV com anti-duplicidade e regras inteligentes, e fluxo de caixa projetado 30/60/90 dias.
 - **Agenda & Fluxos** com visão mensal e timeline diária responsiva, modal de agendamento Zero-Scroll com abas pílula, seletor de data/hora estilo Google Calendar (também na O.S.), recorrências e sincronização ICS.
 - **Pós-Serviço** com acompanhamento de satisfação e avaliação no Google.
 - **Vitrine Online** integrada ao catálogo de produtos/serviços com suporte a subdomínio e Estúdio de Fotos.

@@ -1030,6 +1030,13 @@
                     }).fail(function (xhr) {
                         doneUnlock();
                         var resJson = xhr.responseJSON || {};
+                        if (resJson && resJson.require_open_caixa) {
+                            fecharModalEAbrir($('#modal-faturar'), function () {
+                                if (typeof window.pdvAbrirModalCaixa === 'function') window.pdvAbrirModalCaixa();
+                            });
+                            Swal.fire({ type: 'warning', title: 'Caixa fechado', text: resJson.messages || 'Abra um turno de caixa antes de vender.' });
+                            return;
+                        }
                         if (resJson && resJson.refresh && typeof resJson.cliente_saldo !== 'undefined' && window.MaposFaturarModal && typeof window.MaposFaturarModal.refreshSaldo === 'function') {
                             window.MaposFaturarModal.refreshSaldo(resJson.cliente_saldo);
                         }
@@ -2854,6 +2861,160 @@
             var on = $(this).is(':checked');
             $('#pdvComTipo, #pdvComBase, #pdvComValor').prop('disabled', !on);
         });
+
+        // Controle de Caixa por Turno (Etapa 4.1)
+        var $cxModal = $('#pdvModalCaixa');
+        if ($cxModal.length && $cxModal.parent()[0] !== document.body) {
+            $cxModal.appendTo(document.body);
+        }
+        var caixaAtual = CFG.caixaAberto || null;
+        var cxSubTab = 'mov';
+
+        function syncTurnoBadge() {
+            var $btn = $('#pdvBtnTurnoCaixa');
+            if (!$btn.length) return;
+            if (caixaAtual && caixaAtual.id) {
+                $btn.removeClass('is-closed').addClass('is-open');
+                $btn.find('i').attr('class', 'bx bx-lock-open-alt');
+                $('#pdvBtnTurnoText').text('Caixa #' + caixaAtual.id);
+            } else {
+                $btn.removeClass('is-open').addClass('is-closed');
+                $btn.find('i').attr('class', 'bx bx-lock-alt');
+                $('#pdvBtnTurnoText').text('Abrir Caixa');
+            }
+        }
+
+        function setCxBtnVisible($el, show) {
+            $el.toggleClass('is-hidden', !show).css('display', show ? '' : 'none');
+        }
+        function renderCxModalState() {
+            $('#pdvCxPaneResultado').hide();
+            setCxBtnVisible($('#pdvCxBtnComp'), false);
+            if (!caixaAtual || !caixaAtual.id) {
+                $('#pdvCxModalTitle').text('Abrir Turno de Caixa');
+                $('#pdvCxPaneAbrir').show();
+                $('#pdvCxPaneAberto').hide();
+                setCxBtnVisible($('#pdvCxBtnAbrir'), true);
+                setCxBtnVisible($('#pdvCxBtnMov'), false);
+                setCxBtnVisible($('#pdvCxBtnFechar'), false);
+            } else {
+                $('#pdvCxModalTitle').text('Caixa #' + caixaAtual.id + ' — Em aberto');
+                $('#pdvCxPaneAbrir').hide();
+                $('#pdvCxPaneAberto').show();
+                setCxBtnVisible($('#pdvCxBtnAbrir'), false);
+                $('#pdvCxOpenSummary').html(
+                    '<span>Fundo: <strong>' + brl(caixaAtual.saldo_abertura) + '</strong></span>' +
+                    '<span style="color:#15803d;">Supr.: <strong>+' + brl(caixaAtual.total_suprimentos) + '</strong></span>' +
+                    '<span style="color:#dc2626;">Sangria: <strong>-' + brl(caixaAtual.total_sangrias) + '</strong></span>'
+                );
+                var movs = caixaAtual.movimentacoes || [];
+                var $ml = $('#pdvCxMovList').empty();
+                if (!movs.length) {
+                    $ml.html('<div style="font-size:12px;color:#64748b;text-align:center;padding:8px;">Nenhuma movimentação ainda.</div>');
+                } else {
+                    movs.forEach(function (m) {
+                        var cor = m.tipo === 'suprimento' ? '#15803d' : '#dc2626';
+                        var sg = m.tipo === 'suprimento' ? '+' : '-';
+                        $ml.append('<div class="pdv-cx-mov-row"><span><strong>' + esc(m.tipo.toUpperCase()) + '</strong> • ' + esc(m.motivo) + '</span><strong style="color:' + cor + ';">' + sg + ' ' + brl(m.valor) + '</strong></div>');
+                    });
+                }
+                $('.pdv-cx-tab').removeClass('is-active');
+                $('.pdv-cx-tab[data-cx-tab="' + cxSubTab + '"]').addClass('is-active');
+                $('.pdv-cx-subpane').removeClass('is-active');
+                $('.pdv-cx-subpane[data-cx-pane="' + cxSubTab + '"]').addClass('is-active');
+                setCxBtnVisible($('#pdvCxBtnMov'), cxSubTab === 'mov');
+                setCxBtnVisible($('#pdvCxBtnFechar'), cxSubTab === 'fechar');
+            }
+        }
+
+        window.pdvAbrirModalCaixa = function () {
+            fecharPopoversPdv();
+            cxSubTab = 'mov';
+            renderCxModalState();
+            $cxModal.modal('show');
+        };
+        $(document).on('click', '#pdvBtnTurnoCaixa, .js-pdv-open-turno', window.pdvAbrirModalCaixa);
+        $(document).on('click', '.pdv-cx-tab', function () {
+            cxSubTab = $(this).attr('data-cx-tab') || 'mov';
+            renderCxModalState();
+        });
+        $('#pdvCxBtnAbrir').on('click', function () {
+            $.post(CFG.urlAbrirCaixa, {
+                saldo_abertura: $('#pdvCxFundo').val(),
+                conta_id: $('#pdvCxConta').val() || '',
+                observacao: $('#pdvCxObsAbrir').val() || ''
+            }, function (res) {
+                if (res && res.csrf_token && window.setCsrfTokenInAllForms) window.setCsrfTokenInAllForms(res.csrf_token);
+                if (res && res.result) {
+                    caixaAtual = res.caixa;
+                    syncTurnoBadge();
+                    renderCxModalState();
+                    if (window.showMaposToast) window.showMaposToast(res.messages, 'success', 2800);
+                } else {
+                    Swal.fire({ type: 'warning', title: 'Atenção', text: (res && res.messages) || 'Não foi possível abrir o caixa.' });
+                }
+            }, 'json');
+        });
+        $('#pdvCxBtnMov').on('click', function () {
+            var motivo = ($('#pdvCxMovMotivo').val() || '').trim();
+            if (motivo.length < 3) {
+                Swal.fire({ type: 'warning', title: 'Motivo obrigatório', text: 'Descreva o motivo da sangria ou suprimento.' });
+                return;
+            }
+            $.post(CFG.urlMovimentarCaixa, {
+                tipo: $('#pdvCxMovTipo').val(),
+                valor: $('#pdvCxMovValor').val(),
+                forma_pgto: $('#pdvCxMovForma').val(),
+                motivo: motivo
+            }, function (res) {
+                if (res && res.csrf_token && window.setCsrfTokenInAllForms) window.setCsrfTokenInAllForms(res.csrf_token);
+                if (res && res.result) {
+                    caixaAtual = res.caixa;
+                    $('#pdvCxMovValor').val('');
+                    $('#pdvCxMovMotivo').val('');
+                    renderCxModalState();
+                    if (window.showMaposToast) window.showMaposToast(res.messages, 'success', 2800);
+                } else {
+                    Swal.fire({ type: 'warning', title: 'Atenção', text: (res && res.messages) || 'Erro na movimentação.' });
+                }
+            }, 'json');
+        });
+        $('#pdvCxBtnFechar').on('click', function () {
+            $.post(CFG.urlFecharCaixa, {
+                contado_dinheiro: $('#pdvCntDinheiro').val(),
+                contado_pix: $('#pdvCntPix').val(),
+                contado_debito: $('#pdvCntDebito').val(),
+                contado_credito: $('#pdvCntCredito').val(),
+                contado_outros: $('#pdvCntOutros').val(),
+                observacao: $('#pdvCxObsFechar').val() || ''
+            }, function (res) {
+                if (res && res.csrf_token && window.setCsrfTokenInAllForms) window.setCsrfTokenInAllForms(res.csrf_token);
+                if (res && res.result && res.relatorio) {
+                    var rel = res.relatorio;
+                    caixaAtual = null;
+                    syncTurnoBadge();
+                    $('#pdvCxPaneAbrir, #pdvCxPaneAberto').hide();
+                    setCxBtnVisible($('#pdvCxBtnAbrir'), false);
+                    setCxBtnVisible($('#pdvCxBtnMov'), false);
+                    setCxBtnVisible($('#pdvCxBtnFechar'), false);
+                    var difTot = Number(rel.diferenca_total || 0);
+                    var bTxt = difTot === 0 ? 'Sem divergência' : (difTot > 0 ? 'Sobra +' + brl(difTot) : 'Quebra ' + brl(difTot));
+                    var rows = ['dinheiro', 'pix', 'debito', 'credito', 'outros'].map(function (k) {
+                        return '<tr><td style="text-transform:capitalize;">' + k + '</td><td style="text-align:right;">' + brl((rel.esperado || {})[k] || 0) + '</td><td style="text-align:right;">' + brl((rel.contado || {})[k] || 0) + '</td><td style="text-align:right;font-weight:700;">' + brl((rel.diferenca || {})[k] || 0) + '</td></tr>';
+                    }).join('');
+                    $('#pdvCxResultContent').html(
+                        '<div style="font-weight:800;font-size:15px;margin-bottom:8px;">Turno #' + rel.id + ' fechado — ' + bTxt + '</div>' +
+                        '<table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr><th style="text-align:left;padding:5px;border-bottom:1px solid #cbd5e1;">Forma</th><th style="text-align:right;padding:5px;border-bottom:1px solid #cbd5e1;">Esperado</th><th style="text-align:right;padding:5px;border-bottom:1px solid #cbd5e1;">Contado</th><th style="text-align:right;padding:5px;border-bottom:1px solid #cbd5e1;">Dif.</th></tr></thead><tbody>' + rows + '</tbody></table>'
+                    );
+                    $('#pdvCxPaneResultado').show();
+                    if (res.url_comprovante) setCxBtnVisible($('#pdvCxBtnComp').attr('href', res.url_comprovante), true);
+                    $('#pdvCxModalTitle').text('Resultado da Conferência');
+                } else {
+                    Swal.fire({ type: 'warning', title: 'Atenção', text: (res && res.messages) || 'Erro ao fechar caixa.' });
+                }
+            }, 'json');
+        });
+        syncTurnoBadge();
 
         // Atalhos globais exclusivos dentro do Frente de Caixa
         $(document).on('keydown.pdvShortcuts', function (e) {

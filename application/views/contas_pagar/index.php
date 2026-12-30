@@ -3,10 +3,11 @@ $kpis = $cp_kpis ?? [];
 $cats = $cp_categorias ?? [];
 $centros = $cp_centros ?? [];
 $forns = $cp_fornecedores ?? [];
+$contas = $cp_contas ?? [];
 $podeAdd = ! empty($cp_pode_add);
 $podeEdit = ! empty($cp_pode_edit);
 $podeDel = ! empty($cp_pode_del);
-$tabIni = in_array($cp_tab_inicial ?? 'titulos', ['titulos', 'recorrencias', 'fornecedores', 'categorias'], true)
+$tabIni = in_array($cp_tab_inicial ?? 'titulos', ['titulos', 'recorrencias', 'categorias'], true)
     ? (string) $cp_tab_inicial
     : 'titulos';
 $fmt = static function ($v): string {
@@ -44,9 +45,6 @@ $fmt = static function ($v): string {
         </button>
         <button type="button" class="cp-tab-btn <?= $tabIni === 'recorrencias' ? 'is-active' : '' ?>" data-cp-tab="recorrencias">
             <i class="bx bx-repeat"></i> Despesas Fixas
-        </button>
-        <button type="button" class="cp-tab-btn <?= $tabIni === 'fornecedores' ? 'is-active' : '' ?>" data-cp-tab="fornecedores">
-            <i class="bx bx-store"></i> Fornecedores
         </button>
         <button type="button" class="cp-tab-btn <?= $tabIni === 'categorias' ? 'is-active' : '' ?>" data-cp-tab="categorias">
             <i class="bx bx-sitemap"></i> Plano de Contas
@@ -132,13 +130,19 @@ $fmt = static function ($v): string {
                 <span id="cpBatchText">0 selecionados</span>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                     <input type="date" id="cpBatchData" value="<?= date('Y-m-d') ?>" style="height:32px;margin:0;border-radius:7px;" />
-                    <select id="cpBatchForma" style="height:32px;margin:0;border-radius:7px;">
+                    <select id="cpBatchForma" style="height:34px;margin:0;border-radius:8px;">
                         <option value="PIX">PIX</option>
                         <option value="Transferência">Transferência</option>
                         <option value="Boleto">Boleto</option>
                         <option value="Dinheiro">Dinheiro</option>
                         <option value="Cartão Débito">Cartão Débito</option>
                         <option value="Cartão Crédito">Cartão Crédito</option>
+                    </select>
+                    <select id="cpBatchContaId" style="height:34px;margin:0;border-radius:8px;">
+                        <option value="">Carteira opcional</option>
+                        <?php foreach ($contas as $ctOpt) : ?>
+                            <option value="<?= (int) $ctOpt['id'] ?>"><?= htmlspecialchars((string) $ctOpt['nome'], ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
                     </select>
                     <button type="button" class="button btn btn-success" id="cpBtnPagarLote">
                         <span class="button__icon"><i class="bx bx-check-double"></i></span>
@@ -190,23 +194,7 @@ $fmt = static function ($v): string {
         </div>
     </div>
 
-    <!-- ABA 3: Fornecedores -->
-    <div class="cp-pane <?= $tabIni === 'fornecedores' ? 'is-active' : '' ?>" data-cp-pane="fornecedores">
-        <div class="cp-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-                <input type="text" id="cpBuscaForn" placeholder="Buscar fornecedor por nome ou CNPJ..." style="flex:1 1 220px;max-width:360px;height:36px;margin:0;border-radius:8px;" />
-                <?php if ($podeAdd) : ?>
-                    <button type="button" class="button btn btn-success" id="cpBtnNovoForn">
-                        <span class="button__icon"><i class="bx bx-plus"></i></span>
-                        <span class="button__text2">Novo Fornecedor</span>
-                    </button>
-                <?php endif; ?>
-            </div>
-            <div class="cp-simple-list" id="cpFornList"></div>
-        </div>
-    </div>
-
-    <!-- ABA 4: Plano de Contas & Centros de Custo -->
+    <!-- ABA 3: Plano de Contas & Centros de Custo -->
     <div class="cp-pane <?= $tabIni === 'categorias' ? 'is-active' : '' ?>" data-cp-pane="categorias">
         <div class="cp-dual-grid">
             <div class="cp-card">
@@ -237,111 +225,149 @@ $fmt = static function ($v): string {
     </div>
 </div>
 
-<!-- MODAL: Nova / Editar Conta a Pagar -->
+<!-- MODAL: Nova / Editar Conta a Pagar (Zero-Scroll Card-Based) -->
 <div id="cpModalTitulo" class="modal hide fade cp-modal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-header">
         <button type="button" class="close" data-dismiss="modal">×</button>
         <h4><i class="bx bx-receipt"></i> <span id="cpModalTituloLabel">Nova Conta a Pagar</span></h4>
     </div>
     <div class="modal-body">
+        <div class="cp-modal-tabs" id="cpTitModalTabs" role="tablist">
+            <button type="button" class="cp-mtab-btn is-active" data-cp-mtab="dados">
+                <i class="bx bx-file"></i> Dados da Conta
+            </button>
+            <button type="button" class="cp-mtab-btn" data-cp-mtab="detalhes">
+                <i class="bx bx-slider-alt"></i> Parcelas, PIX e Anexo
+            </button>
+        </div>
+
         <form id="cpFormTitulo" enctype="multipart/form-data" onsubmit="return false;">
             <input type="hidden" id="cpTitId" name="id" value="" />
 
-            <div class="cp-boleto-box">
-                <input type="text" id="cpTitBarcode" name="codigo_barras" placeholder="Cole aqui a linha digitável do boleto ou guia..." />
-                <button type="button" class="button btn btn-info" id="cpBtnLerBoleto">
-                    <span class="button__icon"><i class="bx bx-barcode"></i></span>
-                    <span class="button__text2">Ler Boleto</span>
-                </button>
-            </div>
-            <div class="cp-boleto-info" id="cpBoletoInfo" style="display:none;"></div>
+            <div class="cp-mtab-pane is-active" data-cp-mpane="dados">
+                <div class="cp-mcard-section">
+                    <div class="cp-boleto-box">
+                        <input type="text" id="cpTitBarcode" name="codigo_barras" placeholder="Cole a linha digitável do boleto ou guia..." />
+                        <button type="button" class="button btn btn-info cp-btn-read" id="cpBtnLerBoleto">
+                            <span class="button__icon"><i class="bx bx-barcode"></i></span>
+                            <span class="button__text2">Ler Boleto</span>
+                        </button>
+                    </div>
+                    <div class="cp-boleto-info" id="cpBoletoInfo" style="display:none;"></div>
+                    <div class="cp-form-grid">
+                        <div class="cp-field cp-full-row">
+                            <label for="cpTitDesc">Descrição *</label>
+                            <input type="text" id="cpTitDesc" name="descricao" required placeholder="Ex.: Aluguel da loja, Compra de peças, Energia elétrica" />
+                        </div>
+                        <div class="cp-field">
+                            <label for="cpTitValor">Valor *</label>
+                            <input type="text" id="cpTitValor" name="valor" class="money" data-money-input="1" inputmode="numeric" placeholder="0,00" required />
+                        </div>
+                        <div class="cp-field">
+                            <label for="cpTitVenc">Vencimento *</label>
+                            <input type="date" id="cpTitVenc" name="data_vencimento" value="<?= date('Y-m-d') ?>" required />
+                        </div>
+                    </div>
+                </div>
 
-            <div class="cp-form-grid">
-                <div class="cp-field cp-span-full">
-                    <label for="cpTitDesc">Descrição *</label>
-                    <input type="text" id="cpTitDesc" name="descricao" required placeholder="Ex.: Aluguel da loja, Compra de telas, Energia elétrica" />
+                <div class="cp-mcard-section">
+                    <div class="cp-form-grid">
+                        <div class="cp-field">
+                            <label for="cpTitFornSel">Fornecedor Cadastrado</label>
+                            <select id="cpTitFornSel" name="fornecedor_id">
+                                <option value="">Selecionar ou digitar ao lado</option>
+                            </select>
+                        </div>
+                        <div class="cp-field">
+                            <label for="cpTitFornNome">Nome do Fornecedor</label>
+                            <input type="text" id="cpTitFornNome" name="fornecedor_nome" placeholder="Nome exibido no título" />
+                        </div>
+                        <div class="cp-field">
+                            <label for="cpTitCat">Categoria</label>
+                            <select id="cpTitCat" name="categoria_id"></select>
+                        </div>
+                        <div class="cp-field">
+                            <label for="cpTitCentro">Centro de Custo</label>
+                            <select id="cpTitCentro" name="centro_custo_id"></select>
+                        </div>
+                    </div>
                 </div>
-                <div class="cp-field">
-                    <label for="cpTitFornSel">Fornecedor Cadastrado</label>
-                    <select id="cpTitFornSel" name="fornecedor_id">
-                        <option value="">Selecionar ou digitar ao lado</option>
-                    </select>
-                </div>
-                <div class="cp-field">
-                    <label for="cpTitFornNome">Nome do Fornecedor</label>
-                    <input type="text" id="cpTitFornNome" name="fornecedor_nome" placeholder="Nome exibido no título" />
-                </div>
-                <div class="cp-field">
-                    <label for="cpTitCat">Categoria</label>
-                    <select id="cpTitCat" name="categoria_id"></select>
-                </div>
-                <div class="cp-field">
-                    <label for="cpTitCentro">Centro de Custo</label>
-                    <select id="cpTitCentro" name="centro_custo_id"></select>
-                </div>
-                <div class="cp-field">
-                    <label for="cpTitValor">Valor *</label>
-                    <input type="text" id="cpTitValor" name="valor" class="money" data-money-input="1" inputmode="numeric" placeholder="0,00" required />
-                </div>
-                <div class="cp-field">
-                    <label for="cpTitVenc">Vencimento *</label>
-                    <input type="date" id="cpTitVenc" name="data_vencimento" value="<?= date('Y-m-d') ?>" required />
-                </div>
-            </div>
 
-            <div class="cp-form-grid-3" id="cpParcelasRow" style="margin-top:10px;">
-                <div class="cp-field">
-                    <label for="cpTitParcelas">Parcelas</label>
-                    <input type="number" id="cpTitParcelas" name="parcelas" min="1" max="36" value="1" />
-                </div>
-                <div class="cp-field">
-                    <label for="cpTitModoParc">Valor nas Parcelas</label>
-                    <select id="cpTitModoParc" name="modo_parcelas">
-                        <option value="dividir">Dividir total</option>
-                        <option value="repetir">Repetir valor</option>
-                    </select>
-                </div>
-                <div class="cp-field">
-                    <label for="cpTitForma">Forma de Pagamento</label>
-                    <select id="cpTitForma" name="forma_pgto">
-                        <option value="Boleto">Boleto</option>
-                        <option value="PIX">PIX</option>
-                        <option value="Transferência">Transferência</option>
-                        <option value="Dinheiro">Dinheiro</option>
-                        <option value="Cartão Crédito">Cartão Crédito</option>
-                        <option value="Cartão Débito">Cartão Débito</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="cp-form-grid" style="margin-top:10px;">
-                <div class="cp-field">
-                    <label for="cpTitDoc">Nº Documento / Nota</label>
-                    <input type="text" id="cpTitDoc" name="numero_documento" placeholder="Ex.: NF 1045" />
-                </div>
-                <div class="cp-field">
-                    <label for="cpTitPix">Chave PIX</label>
-                    <input type="text" id="cpTitPix" name="chave_pix" placeholder="CNPJ, e-mail, celular ou aleatória" />
-                </div>
-                <div class="cp-field cp-span-full">
-                    <label for="cpTitAnexo">Anexo de Boleto ou Nota Fiscal</label>
-                    <input type="file" id="cpTitAnexo" name="anexo" accept=".pdf,.jpg,.jpeg,.png,.webp" capture="environment" />
-                </div>
-                <div class="cp-field cp-span-full" id="cpJaPagoWrap">
-                    <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;">
-                        <input type="checkbox" id="cpTitJaPago" name="ja_pago" value="1" style="margin:0;width:16px;height:16px;" />
-                        <span>Marcar como já pago agora</span>
+                <div class="cp-mcard-section" id="cpJaPagoWrap">
+                    <label class="cp-switch-card" for="cpTitJaPago">
+                        <input type="checkbox" id="cpTitJaPago" name="ja_pago" value="1" class="cp-switch-input" />
+                        <span class="cp-switch-track" aria-hidden="true"><span class="cp-switch-thumb"></span></span>
+                        <span class="cp-switch-copy">
+                            <strong>Marcar como já pago agora</strong>
+                            <small>Registra a baixa imediata com a data de vencimento</small>
+                        </span>
                     </label>
                 </div>
-                <div class="cp-field cp-span-full">
-                    <label for="cpTitObs">Observações</label>
-                    <textarea id="cpTitObs" name="observacoes" rows="2" placeholder="Anotações internas..."></textarea>
+            </div>
+
+            <div class="cp-mtab-pane" data-cp-mpane="detalhes">
+                <div class="cp-mcard-section" id="cpParcelasRow">
+                    <div class="cp-form-grid-3">
+                        <div class="cp-field">
+                            <label for="cpTitParcelas">Parcelas</label>
+                            <input type="number" id="cpTitParcelas" name="parcelas" min="1" max="36" value="1" />
+                        </div>
+                        <div class="cp-field">
+                            <label for="cpTitModoParc">Valor nas Parcelas</label>
+                            <select id="cpTitModoParc" name="modo_parcelas">
+                                <option value="dividir">Dividir total</option>
+                                <option value="repetir">Repetir valor</option>
+                            </select>
+                        </div>
+                        <div class="cp-field">
+                            <label for="cpTitForma">Forma de Pagamento</label>
+                            <select id="cpTitForma" name="forma_pgto">
+                                <option value="Boleto">Boleto</option>
+                                <option value="PIX">PIX</option>
+                                <option value="Transferência">Transferência</option>
+                                <option value="Dinheiro">Dinheiro</option>
+                                <option value="Cartão Crédito">Cartão Crédito</option>
+                                <option value="Cartão Débito">Cartão Débito</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="cp-mcard-section">
+                    <div class="cp-form-grid">
+                        <div class="cp-field">
+                            <label for="cpTitDoc">Nº Documento / Nota</label>
+                            <input type="text" id="cpTitDoc" name="numero_documento" placeholder="Ex.: NF 1045" />
+                        </div>
+                        <div class="cp-field">
+                            <label for="cpTitPix">Chave PIX</label>
+                            <input type="text" id="cpTitPix" name="chave_pix" placeholder="CNPJ, e-mail, celular ou aleatória" />
+                        </div>
+                        <div class="cp-field cp-full-row">
+                            <label>Anexo de Boleto ou Nota Fiscal</label>
+                            <div class="cp-file-drop" data-file-drop="cpTitAnexo">
+                                <input type="file" id="cpTitAnexo" name="anexo" class="cp-file-input" accept=".pdf,.jpg,.jpeg,.png,.webp" capture="environment" />
+                                <label for="cpTitAnexo" class="cp-file-trigger">
+                                    <span class="cp-file-icon"><i class="bx bx-cloud-upload"></i></span>
+                                    <span class="cp-file-meta">
+                                        <strong class="cp-file-name">Selecionar PDF ou imagem</strong>
+                                        <small>Formatos PDF, JPG, PNG ou WEBP</small>
+                                    </span>
+                                </label>
+                                <button type="button" class="cp-file-clear" data-clear-file="cpTitAnexo" title="Remover arquivo" style="display:none;"><i class="bx bx-x"></i></button>
+                            </div>
+                        </div>
+                        <div class="cp-field cp-full-row">
+                            <label for="cpTitObs">Observações</label>
+                            <textarea id="cpTitObs" name="observacoes" rows="2" placeholder="Anotações internas..."></textarea>
+                        </div>
+                    </div>
                 </div>
             </div>
         </form>
     </div>
     <div class="modal-footer">
-        <button type="button" class="button btn btn-warning" data-dismiss="modal">
+        <button type="button" class="button btn cp-btn-neutral" data-dismiss="modal">
             <span class="button__icon"><i class="bx bx-x"></i></span>
             <span class="button__text2">Cancelar</span>
         </button>
@@ -400,30 +426,49 @@ $fmt = static function ($v): string {
                     <label for="cpPayDesc">Desconto Obtido</label>
                     <input type="text" id="cpPayDesc" name="valor_desconto" class="money" data-money-input="1" data-allow-zero="1" inputmode="numeric" placeholder="0,00" />
                 </div>
-                <div class="cp-field cp-span-full">
+                <div class="cp-field cp-full-row">
                     <div style="padding:10px 12px;border-radius:10px;background:#dcfce7;border:1px solid #86efac;color:#14532d;font-size:14px;font-weight:800;display:flex;justify-content:space-between;align-items:center;">
                         <span>Total a desembolsar</span>
                         <span id="cpPayTotalLive">R$ 0,00</span>
                     </div>
                 </div>
-                <div class="cp-field cp-span-full">
-                    <label for="cpPayComprovante">Comprovante de Pagamento</label>
-                    <input type="file" id="cpPayComprovante" name="comprovante" accept=".pdf,.jpg,.jpeg,.png,.webp" capture="environment" />
+                <div class="cp-field">
+                    <label for="cpPayContaId">Conta / Carteira</label>
+                    <select id="cpPayContaId" name="conta_id">
+                        <option value="">Selecionar carteira</option>
+                        <?php foreach ($contas as $ctOpt) : ?>
+                            <option value="<?= (int) $ctOpt['id'] ?>" <?= ! empty($ctOpt['padrao']) ? 'selected' : '' ?>><?= htmlspecialchars((string) $ctOpt['nome'], ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
-                <div class="cp-field cp-span-full">
+                <div class="cp-field">
                     <label for="cpPayObs">Observação</label>
-                    <input type="text" id="cpPayObs" name="observacao" placeholder="Ex.: Pagamento parcial 1ª metade" />
+                    <input type="text" id="cpPayObs" name="observacao" placeholder="Ex.: Pagamento parcial" />
+                </div>
+                <div class="cp-field cp-full-row">
+                    <label>Comprovante de Pagamento</label>
+                    <div class="cp-file-drop" data-file-drop="cpPayComprovante">
+                        <input type="file" id="cpPayComprovante" name="comprovante" class="cp-file-input" accept=".pdf,.jpg,.jpeg,.png,.webp" capture="environment" />
+                        <label for="cpPayComprovante" class="cp-file-trigger">
+                            <span class="cp-file-icon"><i class="bx bx-cloud-upload"></i></span>
+                            <span class="cp-file-meta">
+                                <strong class="cp-file-name">Anexar comprovante</strong>
+                                <small>Formatos PDF, JPG, PNG ou WEBP</small>
+                            </span>
+                        </label>
+                        <button type="button" class="cp-file-clear" data-clear-file="cpPayComprovante" title="Remover arquivo" style="display:none;"><i class="bx bx-x"></i></button>
+                    </div>
                 </div>
             </div>
         </form>
 
-        <div id="cpPayHistWrap" style="margin-top:14px;display:none;">
+        <div id="cpPayHistWrap" style="margin-top:12px;display:none;">
             <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:#64748b;margin-bottom:6px;">Histórico de Baixas</div>
             <div id="cpPayHistList"></div>
         </div>
     </div>
     <div class="modal-footer">
-        <button type="button" class="button btn btn-warning" data-dismiss="modal">
+        <button type="button" class="button btn cp-btn-neutral" data-dismiss="modal">
             <span class="button__icon"><i class="bx bx-x"></i></span>
             <span class="button__text2">Fechar</span>
         </button>
@@ -444,7 +489,7 @@ $fmt = static function ($v): string {
         <form id="cpFormRec" onsubmit="return false;">
             <input type="hidden" id="cpRecId" name="id" value="" />
             <div class="cp-form-grid">
-                <div class="cp-field cp-span-full">
+                <div class="cp-field cp-full-row">
                     <label for="cpRecDesc">Descrição *</label>
                     <input type="text" id="cpRecDesc" name="descricao" required placeholder="Ex.: Aluguel da Loja" />
                 </div>
@@ -487,78 +532,13 @@ $fmt = static function ($v): string {
         </form>
     </div>
     <div class="modal-footer">
-        <button type="button" class="button btn btn-warning" data-dismiss="modal">
+        <button type="button" class="button btn cp-btn-neutral" data-dismiss="modal">
             <span class="button__icon"><i class="bx bx-x"></i></span>
             <span class="button__text2">Cancelar</span>
         </button>
         <button type="button" class="button btn btn-success" id="cpBtnSalvarRec">
             <span class="button__icon"><i class="bx bx-check"></i></span>
             <span class="button__text2">Salvar Fixa</span>
-        </button>
-    </div>
-</div>
-
-<!-- MODAL: Fornecedor -->
-<div id="cpModalForn" class="modal hide fade cp-modal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-header">
-        <button type="button" class="close" data-dismiss="modal">×</button>
-        <h4><i class="bx bx-store"></i> Fornecedor</h4>
-    </div>
-    <div class="modal-body">
-        <form id="cpFormForn" onsubmit="return false;">
-            <input type="hidden" id="cpFornId" name="id" value="" />
-            <div class="cp-form-grid">
-                <div class="cp-field cp-span-full">
-                    <label for="cpFornNome">Nome Fantasia *</label>
-                    <input type="text" id="cpFornNome" name="nome" required />
-                </div>
-                <div class="cp-field">
-                    <label for="cpFornRazao">Razão Social</label>
-                    <input type="text" id="cpFornRazao" name="razao_social" />
-                </div>
-                <div class="cp-field">
-                    <label for="cpFornDoc">CNPJ ou CPF</label>
-                    <input type="text" id="cpFornDoc" name="documento" />
-                </div>
-                <div class="cp-field">
-                    <label for="cpFornIe">Inscrição Estadual</label>
-                    <input type="text" id="cpFornIe" name="inscricao_estadual" />
-                </div>
-                <div class="cp-field">
-                    <label for="cpFornPrazo">Prazo Padrão em Dias</label>
-                    <input type="number" id="cpFornPrazo" name="prazo_padrao_dias" min="0" max="365" value="30" />
-                </div>
-                <div class="cp-field">
-                    <label for="cpFornTel">Telefone</label>
-                    <input type="text" id="cpFornTel" name="telefone" />
-                </div>
-                <div class="cp-field">
-                    <label for="cpFornCel">WhatsApp</label>
-                    <input type="text" id="cpFornCel" name="celular" />
-                </div>
-                <div class="cp-field">
-                    <label for="cpFornPix">Chave PIX</label>
-                    <input type="text" id="cpFornPix" name="chave_pix" />
-                </div>
-                <div class="cp-field">
-                    <label for="cpFornBanco">Dados Bancários</label>
-                    <input type="text" id="cpFornBanco" name="banco_info" placeholder="Banco, agência e conta" />
-                </div>
-                <div class="cp-field cp-span-full">
-                    <label for="cpFornEmail">E-mail</label>
-                    <input type="email" id="cpFornEmail" name="email" />
-                </div>
-            </div>
-        </form>
-    </div>
-    <div class="modal-footer">
-        <button type="button" class="button btn btn-warning" data-dismiss="modal">
-            <span class="button__icon"><i class="bx bx-x"></i></span>
-            <span class="button__text2">Cancelar</span>
-        </button>
-        <button type="button" class="button btn btn-success" id="cpBtnSalvarForn">
-            <span class="button__icon"><i class="bx bx-check"></i></span>
-            <span class="button__text2">Salvar Fornecedor</span>
         </button>
     </div>
 </div>
@@ -574,7 +554,7 @@ $fmt = static function ($v): string {
             <input type="hidden" id="cpSimpleTipo" value="categoria" />
             <input type="hidden" id="cpSimpleId" name="id" value="" />
             <div class="cp-form-grid">
-                <div class="cp-field cp-span-full">
+                <div class="cp-field cp-full-row">
                     <label for="cpSimpleNome">Nome *</label>
                     <input type="text" id="cpSimpleNome" name="nome" required />
                 </div>
@@ -591,7 +571,7 @@ $fmt = static function ($v): string {
                     <label for="cpSimpleCor">Cor</label>
                     <input type="color" id="cpSimpleCor" name="cor" value="#0284c7" style="height:36px;" />
                 </div>
-                <div class="cp-field cp-span-full" id="cpSimpleCodigoWrap" style="display:none;">
+                <div class="cp-field cp-full-row" id="cpSimpleCodigoWrap" style="display:none;">
                     <label for="cpSimpleCodigo">Sigla</label>
                     <input type="text" id="cpSimpleCodigo" name="codigo" maxlength="20" placeholder="Ex.: ADM" />
                 </div>
@@ -599,7 +579,7 @@ $fmt = static function ($v): string {
         </form>
     </div>
     <div class="modal-footer">
-        <button type="button" class="button btn btn-warning" data-dismiss="modal">
+        <button type="button" class="button btn cp-btn-neutral" data-dismiss="modal">
             <span class="button__icon"><i class="bx bx-x"></i></span>
             <span class="button__text2">Cancelar</span>
         </button>

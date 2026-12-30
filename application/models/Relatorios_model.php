@@ -1703,11 +1703,13 @@ class Relatorios_model extends CI_Model
 
         $despesasOperacionais = 0.0;
         $avariasTotal = 0.0;
+        $taxasMaquininha = 0.0;
         $formasPagamento = [];
         if ($this->db->table_exists('lancamentos')) {
             $exprLiq = 'CASE WHEN COALESCE(valor_desconto, 0) > 0 THEN valor_desconto ELSE valor END';
             $hasAvariaCol = $this->db->field_exists('valor_avaria', 'lancamentos');
             $hasStatusTitulo = $this->db->field_exists('status_titulo', 'lancamentos');
+            $hasTaxaMaqCol = $this->db->field_exists('taxa_maquininha_valor', 'lancamentos');
             $condCancelado = $hasStatusTitulo ? " AND COALESCE(status_titulo, 'aberto') != 'cancelado'" : '';
             $condAvaria = $hasAvariaCol
                 ? "(COALESCE(valor_avaria, 0) > 0 OR LOWER(COALESCE(observacoes, '')) LIKE '%avaria%')"
@@ -1726,6 +1728,19 @@ class Relatorios_model extends CI_Model
             )->row_array() ?: [];
             $despesasOperacionais = round((float) ($despRow['despesas_op'] ?? 0), 2);
             $avariasTotal = round((float) ($despRow['avarias'] ?? 0), 2);
+
+            if ($hasTaxaMaqCol) {
+                $txRow = $this->db->query(
+                    "SELECT COALESCE(SUM(COALESCE(taxa_maquininha_valor, 0)), 0) AS taxas
+                     FROM lancamentos
+                     WHERE tipo = 'receita'
+                       AND baixado = 1
+                       AND COALESCE(data_pagamento, data_vencimento) >= ?
+                       AND COALESCE(data_pagamento, data_vencimento) <= ?",
+                    [$dataInicial, $dataFinal]
+                )->row_array() ?: [];
+                $taxasMaquininha = round((float) ($txRow['taxas'] ?? 0), 2);
+            }
 
             $fpRows = $this->db->query(
                 "SELECT
@@ -1909,7 +1924,7 @@ class Relatorios_model extends CI_Model
         }
 
         $lucroBruto = round($faturamentoLiquido - $custoTotal, 2);
-        $resultadoLiquido = round($lucroBruto - $despesasOperacionais - $avariasTotal, 2);
+        $resultadoLiquido = round($lucroBruto - $despesasOperacionais - $taxasMaquininha - $avariasTotal, 2);
 
         $resumo = [
             'faturamento_bruto' => $faturamentoBruto,
@@ -1924,6 +1939,7 @@ class Relatorios_model extends CI_Model
             'lucro_bruto' => $lucroBruto,
             'margem_bruta_pct' => $faturamentoLiquido > 0.004 ? round(($lucroBruto / $faturamentoLiquido) * 100.0, 2) : 0.0,
             'despesas_operacionais' => $despesasOperacionais,
+            'taxas_maquininha' => $taxasMaquininha,
             'avarias_total' => $avariasTotal,
             'resultado_liquido' => $resultadoLiquido,
             'margem_liquida_pct' => $faturamentoLiquido > 0.004 ? round(($resultadoLiquido / $faturamentoLiquido) * 100.0, 2) : 0.0,
@@ -1948,6 +1964,7 @@ class Relatorios_model extends CI_Model
             ['label' => '(-) Custo de Serviços', 'valor' => -round($custoTotalServ, 2), 'tipo' => 'neg'],
             ['label' => '(=) Lucro Bruto', 'valor' => $lucroBruto, 'tipo' => 'subtotal'],
             ['label' => '(-) Despesas Operacionais', 'valor' => -$despesasOperacionais, 'tipo' => 'neg'],
+            ['label' => '(-) Taxas de Cartão / Maquininha', 'valor' => -$taxasMaquininha, 'tipo' => 'neg'],
             ['label' => '(-) Avarias e Perdas', 'valor' => -$avariasTotal, 'tipo' => 'neg'],
             ['label' => '(=) Resultado Líquido Gerencial', 'valor' => $resultadoLiquido, 'tipo' => 'total'],
         ]);

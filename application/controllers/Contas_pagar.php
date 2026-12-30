@@ -190,14 +190,17 @@ class Contas_pagar extends MY_Controller
             $this->cp_model->gerarRecorrenciasPendentes((int) $this->session->userdata('id_admin'));
         }
 
+        $this->load->model('tesouraria_model');
         $this->data['cp_kpis'] = $this->cp_model->obterKpis();
         $this->data['cp_categorias'] = $this->cp_model->listarCategorias(false);
         $this->data['cp_centros'] = $this->cp_model->listarCentrosCusto(false);
         $this->data['cp_fornecedores'] = $this->cp_model->listarFornecedores('');
+        $this->data['cp_contas'] = $this->tesouraria_model->listarContasAtivas();
         $this->data['cp_pode_add'] = $this->temPerm('aLancamento');
         $this->data['cp_pode_edit'] = $this->temPerm('eLancamento');
         $this->data['cp_pode_del'] = $this->temPerm('dLancamento');
-        $this->data['cp_tab_inicial'] = (string) ($this->input->get('tab') ?: 'titulos');
+        $tabReq = (string) ($this->input->get('tab') ?: 'titulos');
+        $this->data['cp_tab_inicial'] = in_array($tabReq, ['titulos', 'recorrencias', 'categorias'], true) ? $tabReq : 'titulos';
         $this->data['cp_pagar_id'] = (int) $this->input->get('pagar');
         $this->data['view'] = 'contas_pagar/index';
 
@@ -339,6 +342,7 @@ class Contas_pagar extends MY_Controller
             'valor_multa' => $this->input->post('valor_multa'),
             'valor_desconto' => $this->input->post('valor_desconto'),
             'forma_pgto' => $this->input->post('forma_pgto'),
+            'conta_id' => (int) $this->input->post('conta_id'),
             'observacao' => $this->input->post('observacao'),
             'comprovante_path' => $upload['path'],
         ], $uid);
@@ -367,7 +371,8 @@ class Contas_pagar extends MY_Controller
             $ids,
             (string) $this->input->post('data_pagamento'),
             (string) $this->input->post('forma_pgto'),
-            $uid
+            $uid,
+            (int) $this->input->post('conta_id')
         );
         if (! empty($res['ok'])) {
             log_info('Realizou baixa em lote em Contas a Pagar (' . (int) ($res['baixados'] ?? 0) . ' títulos)');

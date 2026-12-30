@@ -896,6 +896,10 @@ class Contas_pagar_model extends CI_Model
         ]);
         $pagId = (int) $this->db->insert_id();
         $estado = $this->recalcularAgregadosTitulo($lancamentoId);
+        $contaId = ! empty($dados['conta_id']) ? (int) $dados['conta_id'] : 0;
+        if ($contaId > 0 && $this->db->field_exists('conta_id', 'lancamentos')) {
+            $this->db->where('idLancamentos', $lancamentoId)->update('lancamentos', ['conta_id' => $contaId]);
+        }
         $this->db->trans_complete();
 
         if (! $this->db->trans_status()) {
@@ -1012,7 +1016,7 @@ class Contas_pagar_model extends CI_Model
         ];
     }
 
-    public function baixarEmLote(array $ids, string $dataPag, string $formaPgto, int $usuarioId): array
+    public function baixarEmLote(array $ids, string $dataPag, string $formaPgto, int $usuarioId, int $contaId = 0): array
     {
         $dataVal = self::validarDataYmd($dataPag, date('Y-m-d'));
         $baixados = 0;
@@ -1034,6 +1038,7 @@ class Contas_pagar_model extends CI_Model
                 'valor_multa' => 0,
                 'valor_desconto' => 0,
                 'forma_pgto' => $formaPgto ?: $t['forma_pgto'],
+                'conta_id' => $contaId,
                 'observacao' => 'Baixa em lote',
             ], $usuarioId);
             if (! empty($res['ok'])) {

@@ -2128,11 +2128,39 @@ class Mapos extends MY_Controller {
                 'keywords' => 'despesas fixas recorrentes aluguel internet contador mensal anual',
             ];
             $catalogoConfig[] = [
-                'titulo' => 'Fornecedores',
-                'subtitulo' => 'CNPJ, PIX, prazos e histórico de pagamentos',
-                'icone' => 'bx-store',
-                'url' => site_url('contas_pagar?tab=fornecedores'),
-                'keywords' => 'fornecedor fornecedores pix cnpj ie banco prazo pagar',
+                'titulo' => 'Caixa & Bancos',
+                'subtitulo' => 'Contas, carteiras, transferências e extratos',
+                'icone' => 'bx-wallet-alt',
+                'url' => site_url('tesouraria'),
+                'keywords' => 'tesouraria caixa bancos carteiras saldo transferencia extrato',
+            ];
+            $catalogoConfig[] = [
+                'titulo' => 'Turnos de Caixa PDV',
+                'subtitulo' => 'Abertura, sangria, suprimento e fechamento cego',
+                'icone' => 'bx-store-alt',
+                'url' => site_url('tesouraria?tab=turnos'),
+                'keywords' => 'turno caixa pdv sangria suprimento fechamento cego quebra sobra',
+            ];
+            $catalogoConfig[] = [
+                'titulo' => 'Taxas de Maquininha',
+                'subtitulo' => 'MDR por bandeira, parcela e prazo de repasse',
+                'icone' => 'bx-credit-card',
+                'url' => site_url('tesouraria?tab=taxas'),
+                'keywords' => 'taxas maquininha mdr cartao bandeira visa master elo credito debito',
+            ];
+            $catalogoConfig[] = [
+                'titulo' => 'Conciliação OFX / CSV',
+                'subtitulo' => 'Importar extrato bancário e regras automáticas',
+                'icone' => 'bx-git-compare',
+                'url' => site_url('tesouraria?tab=conciliacao'),
+                'keywords' => 'conciliacao bancaria ofx csv extrato pareamento regra inteligente',
+            ];
+            $catalogoConfig[] = [
+                'titulo' => 'Fluxo de Caixa Projetado',
+                'subtitulo' => 'Projeção diária de 30, 60 e 90 dias',
+                'icone' => 'bx-line-chart',
+                'url' => site_url('tesouraria?tab=fluxo'),
+                'keywords' => 'fluxo caixa projetado 30 60 90 dias saldo negativo previsao',
             ];
             $catalogoConfig[] = [
                 'titulo' => 'Plano de Contas',
