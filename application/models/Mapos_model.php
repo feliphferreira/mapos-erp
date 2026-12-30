@@ -1319,47 +1319,19 @@ class Mapos_model extends CI_Model
 
     private function getTotaisDocsPeriodo(string $dataIni, string $dataFim): array
     {
-        $qtd = 0;
-        $total = 0.0;
-
-        if ($this->db->table_exists('vendas')) {
-            $dtVenda = $this->db->field_exists('data_faturamento', 'vendas')
-                ? "CASE WHEN data_faturamento IS NOT NULL AND CAST(data_faturamento AS CHAR) <> '0000-00-00' AND CAST(data_faturamento AS CHAR) <> '' THEN DATE(data_faturamento) ELSE DATE(dataVenda) END"
-                : 'DATE(dataVenda)';
-            $valVenda = "CASE WHEN COALESCE(valor_desconto, 0) > 0 THEN valor_desconto ELSE COALESCE(valorTotal, 0) END";
-            $sqlV = "SELECT COUNT(*) AS qtd, COALESCE(SUM({$valVenda}), 0) AS total
-                     FROM vendas
-                     WHERE {$dtVenda} >= ? AND {$dtVenda} <= ?
-                       AND LOWER(COALESCE(status, '')) <> 'cancelado'
-                       AND (faturado = 1 OR status IN ('Finalizado', 'Faturado'))";
-            $rV = $this->db->query($sqlV, [$dataIni, $dataFim]);
-            if ($rV !== false && ($rowV = $rV->row())) {
-                $qtd += (int) $rowV->qtd;
-                $total += (float) $rowV->total;
-            }
-        }
-
-        if ($this->db->table_exists('os')) {
-            $dtOs = $this->db->field_exists('data_faturamento', 'os')
-                ? "CASE WHEN data_faturamento IS NOT NULL AND CAST(data_faturamento AS CHAR) <> '0000-00-00' AND CAST(data_faturamento AS CHAR) <> '' THEN DATE(data_faturamento) ELSE DATE(dataInicial) END"
-                : 'DATE(dataInicial)';
-            $valOs = "CASE WHEN COALESCE(valor_desconto, 0) > 0 THEN valor_desconto ELSE COALESCE(valorTotal, 0) END";
-            $sqlO = "SELECT COUNT(*) AS qtd, COALESCE(SUM({$valOs}), 0) AS total
-                     FROM os
-                     WHERE {$dtOs} >= ? AND {$dtOs} <= ?
-                       AND LOWER(COALESCE(status, '')) <> 'cancelado'
-                       AND (faturado = 1 OR status IN ('Finalizado', 'Faturado'))";
-            $rO = $this->db->query($sqlO, [$dataIni, $dataFim]);
-            if ($rO !== false && ($rowO = $rO->row())) {
-                $qtd += (int) $rowO->qtd;
-                $total += (float) $rowO->total;
-            }
-        }
+        $this->load->model('Faturamento_unificado_model');
+        $ap = $this->Faturamento_unificado_model->apurarPeriodo([
+            'dataInicial' => $dataIni,
+            'dataFinal' => $dataFim,
+            'origem' => '',
+            'situacao' => 'todos_ativos',
+            'incluir_detalhes' => false,
+        ]);
 
         return [
-            'qtd' => $qtd,
-            'total' => round($total, 2),
-            'ticket_medio' => $qtd > 0 ? round($total / $qtd, 2) : 0.0,
+            'qtd' => (int) ($ap['qtd_documentos'] ?? 0),
+            'total' => round((float) ($ap['faturamento_liquido'] ?? 0), 2),
+            'ticket_medio' => round((float) ($ap['ticket_medio'] ?? 0), 2),
         ];
     }
 
@@ -1368,8 +1340,14 @@ class Mapos_model extends CI_Model
         $ano = max(2000, min(2100, $ano));
         $mes = max(1, min(12, $mes));
 
+        $hojeAno = (int) date('Y');
+        $hojeMes = (int) date('m');
+        $hojeDia = (int) date('d');
+        $isMesAtual = ($ano === $hojeAno && $mes === $hojeMes);
+
         $iniAtual = sprintf('%04d-%02d-01', $ano, $mes);
-        $fimAtual = date('Y-m-t', strtotime($iniAtual));
+        // No mês corrente usa o mesmo corte (01 até hoje) da Central de Relatórios
+        $fimAtual = $isMesAtual ? date('Y-m-d') : date('Y-m-t', strtotime($iniAtual));
         $tsAnt = strtotime('-1 month', strtotime($iniAtual));
         $iniAnt = date('Y-m-01', $tsAnt);
         $fimAnt = date('Y-m-t', $tsAnt);
@@ -1382,44 +1360,37 @@ class Mapos_model extends CI_Model
 
         $buscarCaixa = function (string $ini, string $fim) use ($liq, $taxaSelect): array {
             $sql = "SELECT
-                        COALESCE(SUM(CASE WHEN LOWER(TRIM(tipo)) = 'receita' THEN {$liq} ELSE 0 END), 0) AS receitas,
                         COALESCE(SUM(CASE WHEN LOWER(TRIM(tipo)) = 'despesa' THEN {$liq} ELSE 0 END), 0) AS despesas,
                         {$taxaSelect}
                     FROM lancamentos
                     WHERE DATE(data_vencimento) >= ? AND DATE(data_vencimento) <= ?";
             $q = $this->db->query($sql, [$ini, $fim]);
             $row = $q !== false ? $q->row() : null;
-            $rec = round((float) ($row->receitas ?? 0), 2);
             $des = round((float) ($row->despesas ?? 0), 2);
             $taxa = round((float) ($row->taxas_maquininha ?? 0), 2);
             return [
-                'receitas' => $rec,
                 'despesas' => $des,
-                'saldo' => round($rec - $des, 2),
                 'taxas_maquininha' => $taxa,
             ];
         };
 
         $atualCaixa = $buscarCaixa($iniAtual, $fimAtual);
         $atualDocs = $this->getTotaisDocsPeriodo($iniAtual, $fimAtual);
+        $receitaAtual = round((float) $atualDocs['total'], 2);
+        $saldoAtual = round($receitaAtual - $atualCaixa['despesas'], 2);
 
-        $hojeAno = (int) date('Y');
-        $hojeMes = (int) date('m');
-        $hojeDia = (int) date('d');
         $antAno = (int) date('Y', $tsAnt);
         $antMes = (int) date('m', $tsAnt);
         $ultimoDiaAnt = (int) date('t', $tsAnt);
         $nomesMes = [1 => 'Jan', 2 => 'Fev', 3 => 'Mar', 4 => 'Abr', 5 => 'Mai', 6 => 'Jun', 7 => 'Jul', 8 => 'Ago', 9 => 'Set', 10 => 'Out', 11 => 'Nov', 12 => 'Dez'];
 
-        $isMesAtual = ($ano === $hojeAno && $mes === $hojeMes);
         if ($isMesAtual) {
-            $fimAtualComp = sprintf('%04d-%02d-%02d', $ano, $mes, $hojeDia);
             $diaAntComp = min($hojeDia, $ultimoDiaAnt);
             $fimAntComp = sprintf('%04d-%02d-%02d', $antAno, $antMes, $diaAntComp);
 
-            $atualCompCaixa = ($fimAtualComp === $fimAtual) ? $atualCaixa : $buscarCaixa($iniAtual, $fimAtualComp);
+            $atualCompCaixa = $atualCaixa;
             $antCompCaixa = $buscarCaixa($iniAnt, $fimAntComp);
-            $atualCompDocs = ($fimAtualComp === $fimAtual) ? $atualDocs : $this->getTotaisDocsPeriodo($iniAtual, $fimAtualComp);
+            $atualCompDocs = $atualDocs;
             $antCompDocs = $this->getTotaisDocsPeriodo($iniAnt, $fimAntComp);
 
             $comparativoModo = 'mesma_data';
@@ -1441,6 +1412,11 @@ class Mapos_model extends CI_Model
             $comparativoTooltip = 'Comparativo: ' . $comparativoPeriodoAtual . ' vs ' . $comparativoPeriodoAnt;
         }
 
+        $recCompAtual = round((float) $atualCompDocs['total'], 2);
+        $recCompAnt = round((float) $antCompDocs['total'], 2);
+        $salCompAtual = round($recCompAtual - $atualCompCaixa['despesas'], 2);
+        $salCompAnt = round($recCompAnt - $antCompCaixa['despesas'], 2);
+
         return [
             'periodo_label' => ($nomesMes[$mes] ?? $mes) . '/' . $ano,
             'comparativo_modo' => $comparativoModo,
@@ -1449,12 +1425,12 @@ class Mapos_model extends CI_Model
             'comparativo_periodo_anterior' => $comparativoPeriodoAnt,
             'comparativo_tooltip' => $comparativoTooltip,
             'receita' => [
-                'valor' => $atualCaixa['receitas'],
+                'valor' => $receitaAtual,
                 'taxas_maquininha' => $atualCaixa['taxas_maquininha'],
-                'liquido_pos_taxa' => round($atualCaixa['receitas'] - $atualCaixa['taxas_maquininha'], 2),
-                'atual_comparado' => $atualCompCaixa['receitas'],
-                'anterior' => $antCompCaixa['receitas'],
-                'var_pct' => $this->calcVariacaoPct($atualCompCaixa['receitas'], $antCompCaixa['receitas']),
+                'liquido_pos_taxa' => round($receitaAtual - $atualCaixa['taxas_maquininha'], 2),
+                'atual_comparado' => $recCompAtual,
+                'anterior' => $recCompAnt,
+                'var_pct' => $this->calcVariacaoPct($recCompAtual, $recCompAnt),
             ],
             'despesa' => [
                 'valor' => $atualCaixa['despesas'],
@@ -1463,12 +1439,12 @@ class Mapos_model extends CI_Model
                 'var_pct' => $this->calcVariacaoPct($atualCompCaixa['despesas'], $antCompCaixa['despesas']),
             ],
             'saldo' => [
-                'valor' => $atualCaixa['saldo'],
+                'valor' => $saldoAtual,
                 'taxas_maquininha' => $atualCaixa['taxas_maquininha'],
-                'liquido_pos_taxa' => round($atualCaixa['saldo'] - $atualCaixa['taxas_maquininha'], 2),
-                'atual_comparado' => $atualCompCaixa['saldo'],
-                'anterior' => $antCompCaixa['saldo'],
-                'var_pct' => $this->calcVariacaoPct($atualCompCaixa['saldo'], $antCompCaixa['saldo']),
+                'liquido_pos_taxa' => round($saldoAtual - $atualCaixa['taxas_maquininha'], 2),
+                'atual_comparado' => $salCompAtual,
+                'anterior' => $salCompAnt,
+                'var_pct' => $this->calcVariacaoPct($salCompAtual, $salCompAnt),
             ],
             'ticket_medio' => [
                 'valor' => $atualDocs['ticket_medio'],

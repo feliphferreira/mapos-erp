@@ -1842,13 +1842,15 @@ class Mapos extends MY_Controller {
     public function buscaRapida()
     {
         $termo = trim((string) $this->input->get('q', true));
-        $len = function_exists('mb_strlen') ? mb_strlen($termo, 'UTF-8') : strlen($termo);
+        $termoLimpo = ltrim($termo, '# ');
+        $len = function_exists('mb_strlen') ? mb_strlen($termoLimpo, 'UTF-8') : strlen($termoLimpo);
 
-        if ($len < 2) {
+        if ($len < 2 && ! (strlen($termoLimpo) >= 1 && ctype_digit($termoLimpo) && strpos($termo, '#') === 0)) {
             return $this->output
                 ->set_content_type('application/json', 'utf-8')
                 ->set_output(json_encode(['result' => true, 'grupos' => [], 'total' => 0], JSON_UNESCAPED_UNICODE));
         }
+        $termoBuscaSql = $termoLimpo !== '' ? $termoLimpo : $termo;
 
         $limpar = static function ($texto) {
             return html_entity_decode(trim((string) preg_replace('/\s+/', ' ', strip_tags((string) $texto))), ENT_QUOTES, 'UTF-8');
@@ -1908,10 +1910,17 @@ class Mapos extends MY_Controller {
             ];
             $catalogoConfig[] = [
                 'titulo' => 'Configurações · Atualizações',
-                'subtitulo' => 'Enviar pacote OTA .zip e atualizar o sistema offline',
-                'icone' => 'bx-cloud-upload',
+                'subtitulo' => 'Atualização online via GitHub, histórico de versões e pacote ZIP',
+                'icone' => 'bx-cloud-download',
                 'url' => site_url('mapos/configurar?tab=atualizacoes'),
-                'keywords' => 'configuracao configuracoes atualizacao atualizacoes update ota zip versao sistema instalar pacote',
+                'keywords' => 'configuracao configuracoes atualizacao atualizacoes update github online release beta canary changelog historico versoes ota zip versao sistema instalar pacote',
+            ];
+            $catalogoConfig[] = [
+                'titulo' => 'Configurações · Labs',
+                'subtitulo' => 'Recursos experimentais e menu lateral com submenus',
+                'icone' => 'bx-test-tube',
+                'url' => site_url('mapos/configurar?tab=labs'),
+                'keywords' => 'configuracao configuracoes labs experimental recursos submenus menu lateral beta',
             ];
             $catalogoConfig[] = [
                 'titulo' => 'Configurações · O.S. e Vendas',
@@ -2019,13 +2028,58 @@ class Mapos extends MY_Controller {
             'url' => site_url('mapos/minhaConta'),
             'keywords' => 'minha conta perfil senha email foto tema pessoal 2fa autenticacao dois fatores totp',
         ];
+        if ($this->permission->checkPermission($permissao, 'vAgenda')) {
+            $catalogoConfig[] = [
+                'titulo' => 'Agenda & Fluxos',
+                'subtitulo' => 'Compromissos, horários e fluxos de trabalho',
+                'icone' => 'bx-calendar-event',
+                'url' => site_url('agenda'),
+                'keywords' => 'agenda fluxos compromissos calendario horarios onibus ics google',
+            ];
+        }
+        if ($this->permission->checkPermission($permissao, 'vChecklist')) {
+            $catalogoConfig[] = [
+                'titulo' => 'Checklists',
+                'subtitulo' => 'Checklists de entrada e saída de equipamentos',
+                'icone' => 'bx-check-shield',
+                'url' => site_url('checklists'),
+                'keywords' => 'checklist checklists entrada saida imei testes aparelho assistencia',
+            ];
+        }
+        if ($this->permission->checkPermission($permissao, 'vGarantia')) {
+            $catalogoConfig[] = [
+                'titulo' => 'Termos de Garantia',
+                'subtitulo' => 'Modelos de termos de garantia para O.S. e vendas',
+                'icone' => 'bx-receipt',
+                'url' => site_url('garantias'),
+                'keywords' => 'garantia garantias termo termos modelo impressao',
+            ];
+        }
+        if ($this->permission->checkPermission($permissao, 'vArquivo')) {
+            $catalogoConfig[] = [
+                'titulo' => 'Arquivos',
+                'subtitulo' => 'Documentos, comprovantes e anexos salvos',
+                'icone' => 'bx-box',
+                'url' => site_url('arquivos'),
+                'keywords' => 'arquivo arquivos documentos anexos upload comprovante',
+            ];
+        }
+        if ($this->permission->checkPermission($permissao, 'vCobranca')) {
+            $catalogoConfig[] = [
+                'titulo' => 'Cobranças',
+                'subtitulo' => 'Boletos, links Pix e cobranças emitidas',
+                'icone' => 'bx-dollar-circle',
+                'url' => site_url('cobrancas/cobrancas'),
+                'keywords' => 'cobranca cobrancas boleto pix link pagamento gateway',
+            ];
+        }
         if ($this->permission->checkPermission($permissao, 'vVitrine')) {
             $catalogoConfig[] = [
                 'titulo' => 'Vitrine Online',
-                'subtitulo' => 'Catálogo público, banners, temas e domínio da loja',
+                'subtitulo' => 'Catálogo público, banners, estúdio de fotos e domínio da loja',
                 'icone' => 'bx-shopping-bag',
                 'url' => site_url('vitrine_admin'),
-                'keywords' => 'vitrine online loja catalogo banners estudio publico site',
+                'keywords' => 'vitrine online loja catalogo banners estudio fotos publico site subdominio',
             ];
         }
         if ($this->permission->checkPermission($permissao, 'vPdv')) {
@@ -2034,7 +2088,16 @@ class Mapos extends MY_Controller {
                 'subtitulo' => 'Abrir o PDV para vendas rápidas no balcão',
                 'icone' => 'bx-store-alt',
                 'url' => site_url('pdv'),
-                'keywords' => 'pdv frente caixa balcao venda rapida',
+                'keywords' => 'pdv frente caixa balcao venda rapida codigo barras camera',
+            ];
+        }
+        if ($this->permission->checkPermission($permissao, 'vProduto')) {
+            $catalogoConfig[] = [
+                'titulo' => 'Histórico de Produtos e Estoque',
+                'subtitulo' => 'Entradas, saídas, O.S., vendas, devoluções e transferências',
+                'icone' => 'bx-history',
+                'url' => site_url('produtos'),
+                'keywords' => 'historico produto produtos estoque movimentacoes entrada saida transferencia devolucao troca avaria',
             ];
         }
         if ($this->permission->checkPermission($permissao, 'vPedidoCompra')) {
@@ -2043,7 +2106,7 @@ class Mapos extends MY_Controller {
                 'subtitulo' => 'Prioridades de compra, pedidos de clientes e devoluções',
                 'icone' => 'bx-cart',
                 'url' => site_url('pedido_compra'),
-                'keywords' => 'pedido compra pecas avaria devolucao fornecedor prioridades',
+                'keywords' => 'pedido compra pecas avaria devolucao fornecedor prioridades conferencia clientes',
             ];
         }
         if ($this->permission->checkPermission($permissao, 'vPosServico')) {
@@ -2052,16 +2115,21 @@ class Mapos extends MY_Controller {
                 'subtitulo' => 'Acompanhamento de O.S. concluídas, avaliações e cupons',
                 'icone' => 'bx-star',
                 'url' => site_url('pos_servico'),
-                'keywords' => 'pos servico pos-servico avaliacao cupom retorno garantia feedback',
+                'keywords' => 'pos servico pos-servico avaliacao google cupom retorno garantia feedback whatsapp',
             ];
         }
-        if ($this->permission->checkPermission($permissao, 'vVendedores')) {
+        if (
+            $this->permission->checkPermission($permissao, 'vVendedores')
+            || $this->permission->checkPermission($permissao, 'rDesempenho')
+            || $this->permission->checkPermission($permissao, 'cUsuario')
+            || $this->permission->checkPermission($permissao, 'cSistema')
+        ) {
             $catalogoConfig[] = [
                 'titulo' => 'Vendedores & Comissões',
-                'subtitulo' => 'Cadastro de vendedores e regras de comissão sobre lucro ou total',
+                'subtitulo' => 'Carteira, metas, desempenho e regras de comissão',
                 'icone' => 'bx-user-check',
                 'url' => site_url('vendedores'),
-                'keywords' => 'vendedores vendedor comissao comissoes porcentagem valor lucro cadastro',
+                'keywords' => 'vendedores vendedor comissao comissoes carteira desempenho metas ranking porcentagem valor lucro cadastro',
             ];
         }
 
@@ -2130,6 +2198,13 @@ class Mapos extends MY_Controller {
             ];
         }
         if ($this->permission->checkPermission($permissao, 'rProduto')) {
+            $catalogoRelatorios[] = [
+                'titulo' => 'Raio-X de Produtos',
+                'subtitulo' => 'Vendas, faturamento, custo médio, margem e lucro por item',
+                'icone' => 'bx-analyse',
+                'url' => site_url('relatorios/produtos'),
+                'keywords' => 'raio x raio-x raiox produtos produto vendas lucro margem custo curva analise faturamento',
+            ];
             $catalogoRelatorios[] = [
                 'titulo' => 'Relatório de Produtos',
                 'subtitulo' => 'Estoque, preços de custo, venda e etiquetas',
@@ -2269,11 +2344,13 @@ class Mapos extends MY_Controller {
                 ->from('os')
                 ->join('clientes', 'clientes.idClientes = os.clientes_id', 'left')
                 ->group_start()
-                ->like('os.idOs', $termo)
-                ->or_like('clientes.nomeCliente', $termo)
-                ->or_like('os.descricaoProduto', $termo)
-                ->or_like('os.defeito', $termo)
-                ->or_like('os.status', $termo)
+                ->like('os.idOs', $termoBuscaSql)
+                ->or_like('clientes.nomeCliente', $termoBuscaSql)
+                ->or_like('os.descricaoProduto', $termoBuscaSql)
+                ->or_like('os.defeito', $termoBuscaSql)
+                ->or_like('os.laudoTecnico', $termoBuscaSql)
+                ->or_like('os.observacoes', $termoBuscaSql)
+                ->or_like('os.status', $termoBuscaSql)
                 ->group_end()
                 ->order_by('os.idOs', 'DESC')
                 ->limit(5);
@@ -2300,9 +2377,9 @@ class Mapos extends MY_Controller {
                 ->from('vendas')
                 ->join('clientes', 'clientes.idClientes = vendas.clientes_id', 'left')
                 ->group_start()
-                ->like('vendas.idVendas', $termo)
-                ->or_like('clientes.nomeCliente', $termo)
-                ->or_like('vendas.status', $termo)
+                ->like('vendas.idVendas', $termoBuscaSql)
+                ->or_like('clientes.nomeCliente', $termoBuscaSql)
+                ->or_like('vendas.status', $termoBuscaSql)
                 ->group_end()
                 ->order_by('vendas.idVendas', 'DESC')
                 ->limit(5);
@@ -2474,6 +2551,305 @@ class Mapos extends MY_Controller {
                 }
                 $total += count($itens);
                 $grupos[] = ['chave' => 'servicos', 'rotulo' => 'Serviços', 'icone' => 'bx-wrench', 'itens' => $itens];
+            }
+        }
+
+        // --- Novas buscas globais ampliadas (Ctrl+K) ---
+
+        // 1. Lançamentos Financeiros
+        if ($this->permission->checkPermission($permissao, 'vLancamento') && $db->table_exists('lancamentos')) {
+            try {
+                $liqSql = "CASE WHEN COALESCE(valor_desconto, 0) > 0 THEN valor_desconto WHEN COALESCE(desconto, 0) > 0 THEN GREATEST(0, valor - IF(tipo_desconto = 'porcento', (COALESCE(desconto, 0) * valor) / 100, COALESCE(desconto, 0))) ELSE valor END";
+                $db->select("idLancamentos, descricao, cliente_fornecedor, tipo, baixado, data_vencimento, forma_pgto, ({$liqSql}) AS valor_liquido", false)
+                    ->from('lancamentos')
+                    ->group_start()
+                    ->like('idLancamentos', $termoBuscaSql)
+                    ->or_like('descricao', $termoBuscaSql)
+                    ->or_like('cliente_fornecedor', $termoBuscaSql)
+                    ->or_like('forma_pgto', $termoBuscaSql)
+                    ->or_like('observacoes', $termoBuscaSql)
+                    ->group_end()
+                    ->order_by('idLancamentos', 'DESC')
+                    ->limit(5);
+                $rowsLanc = $db->get()->result();
+                if ($rowsLanc) {
+                    $itens = [];
+                    foreach ($rowsLanc as $r) {
+                        $tipo = strtolower((string) $r->tipo) === 'receita' ? 'Receita' : 'Despesa';
+                        $statusTxt = (int) ($r->baixado ?? 0) === 1 ? 'Pago' : 'Em aberto';
+                        $venc = ! empty($r->data_vencimento) ? date('d/m/Y', strtotime((string) $r->data_vencimento)) : '';
+                        $pessoa = $limpar($r->cliente_fornecedor ?? '');
+                        $subParts = array_filter([$pessoa, $statusTxt, $venc], static fn ($v) => $v !== '');
+                        $itens[] = [
+                            'titulo' => $limpar($r->descricao ?: ($tipo . ' #' . (int) $r->idLancamentos)),
+                            'badge' => $tipo,
+                            'subtitulo' => implode(' · ', $subParts),
+                            'preco' => 'R$ ' . number_format((float) $r->valor_liquido, 2, ',', '.'),
+                            'url' => site_url('financeiro/lancamentos'),
+                        ];
+                    }
+                    $total += count($itens);
+                    $grupos[] = ['chave' => 'financeiro', 'rotulo' => 'Financeiro', 'icone' => 'bx-wallet', 'itens' => $itens];
+                }
+            } catch (\Throwable $e) {
+                log_message('debug', 'buscaRapida lancamentos: ' . $e->getMessage());
+            }
+        }
+
+        // 2. Agenda & Compromissos
+        if ($this->permission->checkPermission($permissao, 'vAgenda') && $db->table_exists('agenda_eventos') && $db->table_exists('agenda_fluxos')) {
+            try {
+                $db->select('ae.id, ae.titulo, ae.local_ou_veiculo, ae.data_inicio, ae.hora_inicio, af.nome AS fluxo_nome')
+                    ->from('agenda_eventos ae')
+                    ->join('agenda_fluxos af', 'af.id = ae.fluxo_id', 'left')
+                    ->where('ae.ativo', 1)
+                    ->group_start()
+                    ->like('ae.titulo', $termoBuscaSql)
+                    ->or_like('ae.local_ou_veiculo', $termoBuscaSql)
+                    ->or_like('ae.descricao', $termoBuscaSql)
+                    ->group_end()
+                    ->order_by('ae.data_inicio', 'DESC')
+                    ->limit(5);
+                $rowsAg = $db->get()->result();
+                if ($rowsAg) {
+                    $itens = [];
+                    foreach ($rowsAg as $r) {
+                        $dt = ! empty($r->data_inicio) ? date('d/m/Y', strtotime((string) $r->data_inicio)) : '';
+                        $hr = ! empty($r->hora_inicio) && $r->hora_inicio !== '00:00:00' ? substr((string) $r->hora_inicio, 0, 5) : '';
+                        $subParts = array_filter([$limpar($r->local_ou_veiculo ?? ''), trim($dt . ($hr !== '' ? ' ' . $hr : ''))], static fn ($v) => $v !== '');
+                        $itens[] = [
+                            'titulo' => $limpar($r->titulo ?: 'Compromisso'),
+                            'badge' => $limpar($r->fluxo_nome ?? ''),
+                            'subtitulo' => implode(' · ', $subParts),
+                            'url' => site_url('agenda'),
+                        ];
+                    }
+                    $total += count($itens);
+                    $grupos[] = ['chave' => 'agenda', 'rotulo' => 'Agenda', 'icone' => 'bx-calendar-event', 'itens' => $itens];
+                }
+            } catch (\Throwable $e) {
+                log_message('debug', 'buscaRapida agenda: ' . $e->getMessage());
+            }
+        }
+
+        // 3. Checklists
+        if ($this->permission->checkPermission($permissao, 'vChecklist') && $db->table_exists('checklists')) {
+            try {
+                $db->select('id, os_id, type, client_name, device_model, imei_entry')
+                    ->from('checklists')
+                    ->group_start()
+                    ->like('id', $termoBuscaSql)
+                    ->or_like('os_id', $termoBuscaSql)
+                    ->or_like('client_name', $termoBuscaSql)
+                    ->or_like('device_model', $termoBuscaSql)
+                    ->or_like('imei_entry', $termoBuscaSql)
+                    ->or_like('observations', $termoBuscaSql)
+                    ->group_end()
+                    ->order_by('id', 'DESC')
+                    ->limit(5);
+                $rowsChk = $db->get()->result();
+                if ($rowsChk) {
+                    $itens = [];
+                    foreach ($rowsChk as $r) {
+                        $subParts = array_filter([
+                            $limpar($r->client_name ?? ''),
+                            ! empty($r->os_id) ? 'OS #' . (int) $r->os_id : '',
+                            $limpar($r->imei_entry ?? ''),
+                        ], static fn ($v) => $v !== '');
+                        $tipo = strtolower((string) ($r->type ?? ''));
+                        $itens[] = [
+                            'titulo' => 'Checklist #' . (int) $r->id . ($r->device_model ? ' · ' . $limpar($r->device_model) : ''),
+                            'badge' => $tipo === 'saida' ? 'Saída' : ($tipo === 'entrada' ? 'Entrada' : ''),
+                            'subtitulo' => implode(' · ', $subParts),
+                            'url' => site_url('checklists'),
+                        ];
+                    }
+                    $total += count($itens);
+                    $grupos[] = ['chave' => 'checklists', 'rotulo' => 'Checklists', 'icone' => 'bx-check-shield', 'itens' => $itens];
+                }
+            } catch (\Throwable $e) {
+                log_message('debug', 'buscaRapida checklists: ' . $e->getMessage());
+            }
+        }
+
+        // 4. Vendedores
+        if (
+            (
+                $this->permission->checkPermission($permissao, 'vVendedores')
+                || $this->permission->checkPermission($permissao, 'rDesempenho')
+                || $this->permission->checkPermission($permissao, 'cUsuario')
+                || $this->permission->checkPermission($permissao, 'cSistema')
+            )
+            && $db->table_exists('vendedores')
+        ) {
+            try {
+                $db->select('id, nome, telefone, email, tipo_comissao, valor_comissao, situacao')
+                    ->from('vendedores')
+                    ->group_start()
+                    ->like('nome', $termoBuscaSql)
+                    ->or_like('telefone', $termoBuscaSql)
+                    ->or_like('email', $termoBuscaSql)
+                    ->group_end()
+                    ->order_by('nome', 'ASC')
+                    ->limit(5);
+                $rowsVend = $db->get()->result();
+                if ($rowsVend) {
+                    $itens = [];
+                    foreach ($rowsVend as $r) {
+                        $val = (float) ($r->valor_comissao ?? 0);
+                        $comTxt = (string) ($r->tipo_comissao ?? '') === 'fixo'
+                            ? 'R$ ' . number_format($val, 2, ',', '.')
+                            : rtrim(rtrim(number_format($val, 2, ',', '.'), '0'), ',') . '%';
+                        $subParts = array_filter([
+                            'Comissão: ' . $comTxt,
+                            $limpar($r->telefone ?? ''),
+                            $limpar($r->email ?? ''),
+                        ], static fn ($v) => $v !== '');
+                        $itens[] = [
+                            'titulo' => $limpar($r->nome),
+                            'badge' => (int) ($r->situacao ?? 1) === 1 ? 'Ativo' : 'Inativo',
+                            'subtitulo' => implode(' · ', $subParts),
+                            'url' => site_url('vendedores'),
+                        ];
+                    }
+                    $total += count($itens);
+                    $grupos[] = ['chave' => 'vendedores', 'rotulo' => 'Vendedores', 'icone' => 'bx-user-check', 'itens' => $itens];
+                }
+            } catch (\Throwable $e) {
+                log_message('debug', 'buscaRapida vendedores: ' . $e->getMessage());
+            }
+        }
+
+        // 5. Pedidos de Clientes (Pedido de Compra)
+        if ($this->permission->checkPermission($permissao, 'vPedidoCompra') && $db->table_exists('pedidos_compra_itens')) {
+            try {
+                $db->select('id, descricao, categoria, quantidade')
+                    ->from('pedidos_compra_itens')
+                    ->where('produto_id IS NULL', null, false)
+                    ->group_start()
+                    ->like('descricao', $termoBuscaSql)
+                    ->or_like('categoria', $termoBuscaSql)
+                    ->group_end()
+                    ->order_by('id', 'DESC')
+                    ->limit(5);
+                $rowsPc = $db->get()->result();
+                if ($rowsPc) {
+                    $itens = [];
+                    foreach ($rowsPc as $r) {
+                        $cat = $limpar($r->categoria ?? '');
+                        $itens[] = [
+                            'titulo' => $limpar($r->descricao),
+                            'badge' => 'Qtd ' . max(1, (int) ($r->quantidade ?? 1)),
+                            'subtitulo' => $cat !== '' ? $cat : 'Pedido de cliente',
+                            'url' => site_url('pedido_compra?tab=pedidos'),
+                        ];
+                    }
+                    $total += count($itens);
+                    $grupos[] = ['chave' => 'pedidos_compra', 'rotulo' => 'Pedidos de Clientes', 'icone' => 'bx-notepad', 'itens' => $itens];
+                }
+            } catch (\Throwable $e) {
+                log_message('debug', 'buscaRapida pedidos_compra: ' . $e->getMessage());
+            }
+        }
+
+        // 6. Termos de Garantia
+        if ($this->permission->checkPermission($permissao, 'vGarantia') && $db->table_exists('garantias')) {
+            try {
+                $db->select('idGarantias, refGarantia, textoGarantia')
+                    ->from('garantias')
+                    ->group_start()
+                    ->like('refGarantia', $termoBuscaSql)
+                    ->or_like('textoGarantia', $termoBuscaSql)
+                    ->group_end()
+                    ->order_by('idGarantias', 'DESC')
+                    ->limit(4);
+                $rowsGar = $db->get()->result();
+                if ($rowsGar) {
+                    $itens = [];
+                    foreach ($rowsGar as $r) {
+                        $txt = $limpar($r->textoGarantia ?? '');
+                        if (mb_strlen($txt) > 85) {
+                            $txt = mb_substr($txt, 0, 82) . '...';
+                        }
+                        $itens[] = [
+                            'titulo' => $limpar($r->refGarantia ?: 'Garantia #' . (int) $r->idGarantias),
+                            'subtitulo' => $txt,
+                            'url' => site_url('garantias/visualizar/' . (int) $r->idGarantias),
+                        ];
+                    }
+                    $total += count($itens);
+                    $grupos[] = ['chave' => 'garantias', 'rotulo' => 'Garantias', 'icone' => 'bx-receipt', 'itens' => $itens];
+                }
+            } catch (\Throwable $e) {
+                log_message('debug', 'buscaRapida garantias: ' . $e->getMessage());
+            }
+        }
+
+        // 7. Arquivos / Documentos
+        if ($this->permission->checkPermission($permissao, 'vArquivo') && $db->table_exists('documentos')) {
+            try {
+                $db->select('idDocumentos, documento, descricao, categoria')
+                    ->from('documentos')
+                    ->group_start()
+                    ->like('documento', $termoBuscaSql)
+                    ->or_like('descricao', $termoBuscaSql)
+                    ->or_like('categoria', $termoBuscaSql)
+                    ->group_end()
+                    ->order_by('idDocumentos', 'DESC')
+                    ->limit(4);
+                $rowsArq = $db->get()->result();
+                if ($rowsArq) {
+                    $itens = [];
+                    foreach ($rowsArq as $r) {
+                        $subParts = array_filter([$limpar($r->categoria ?? ''), $limpar($r->descricao ?? '')], static fn ($v) => $v !== '');
+                        $itens[] = [
+                            'titulo' => $limpar($r->documento ?: 'Arquivo #' . (int) $r->idDocumentos),
+                            'subtitulo' => implode(' · ', $subParts),
+                            'url' => site_url('arquivos'),
+                        ];
+                    }
+                    $total += count($itens);
+                    $grupos[] = ['chave' => 'arquivos', 'rotulo' => 'Arquivos', 'icone' => 'bx-box', 'itens' => $itens];
+                }
+            } catch (\Throwable $e) {
+                log_message('debug', 'buscaRapida arquivos: ' . $e->getMessage());
+            }
+        }
+
+        // 8. Cobranças
+        if ($this->permission->checkPermission($permissao, 'vCobranca') && $db->table_exists('cobrancas')) {
+            try {
+                $db->select('cobrancas.idCobranca, cobrancas.charge_id, cobrancas.status, cobrancas.total, cobrancas.message, clientes.nomeCliente')
+                    ->from('cobrancas')
+                    ->join('clientes', 'clientes.idClientes = cobrancas.clientes_id', 'left')
+                    ->group_start()
+                    ->like('cobrancas.idCobranca', $termoBuscaSql)
+                    ->or_like('cobrancas.charge_id', $termoBuscaSql)
+                    ->or_like('cobrancas.status', $termoBuscaSql)
+                    ->or_like('cobrancas.message', $termoBuscaSql)
+                    ->or_like('clientes.nomeCliente', $termoBuscaSql)
+                    ->group_end()
+                    ->order_by('cobrancas.idCobranca', 'DESC')
+                    ->limit(4);
+                $rowsCob = $db->get()->result();
+                if ($rowsCob) {
+                    $itens = [];
+                    foreach ($rowsCob as $r) {
+                        $cli = $limpar($r->nomeCliente ?? 'Cliente');
+                        $val = ((float) ($r->total ?? 0)) / 100;
+                        $itens[] = [
+                            'titulo' => 'Cobrança #' . (int) $r->idCobranca . ' · ' . $cli,
+                            'badge' => $limpar($r->status ?? ''),
+                            'subtitulo' => $limpar($r->message ?? ($r->charge_id ? 'ID ' . $r->charge_id : '')),
+                            'preco' => $val > 0 ? 'R$ ' . number_format($val, 2, ',', '.') : '',
+                            'url' => site_url('cobrancas/cobrancas'),
+                        ];
+                    }
+                    $total += count($itens);
+                    $grupos[] = ['chave' => 'cobrancas', 'rotulo' => 'Cobranças', 'icone' => 'bx-dollar-circle', 'itens' => $itens];
+                }
+            } catch (\Throwable $e) {
+                log_message('debug', 'buscaRapida cobrancas: ' . $e->getMessage());
             }
         }
 

@@ -1663,394 +1663,43 @@ class Relatorios_model extends CI_Model
         $diasParado = max(7, min(365, (int) ($filtros['dias_parado'] ?? 30)));
         $busca = mb_strtolower(trim((string) ($filtros['busca'] ?? '')), 'UTF-8');
 
-        $hasVarTable = $this->db->table_exists('produtos_variacoes');
-        $hasVarVenda = $this->db->field_exists('variacao_id', 'itens_de_vendas');
-        $hasVarNomeVenda = $this->db->field_exists('variacao_nome', 'itens_de_vendas');
-        $hasCustoVenda = $this->db->field_exists('preco_compra', 'itens_de_vendas');
-        $hasVarOs = $this->db->field_exists('variacao_id', 'produtos_os');
-        $hasVarNomeOs = $this->db->field_exists('variacao_nome', 'produtos_os');
-        $hasCustoOs = $this->db->field_exists('preco_compra', 'produtos_os');
-        $hasCatProd = $this->db->field_exists('categoria', 'produtos');
-        $hasAtivoProd = $this->db->field_exists('ativo', 'produtos');
-        $hasCtrlEstProd = $this->db->field_exists('controla_estoque', 'produtos');
-        $hasTemVarProd = $this->db->field_exists('tem_variacoes', 'produtos');
-        $hasDataFatOs = $this->db->field_exists('data_faturamento', 'os');
-        $hasCustoServOs = $this->db->field_exists('preco_custo', 'servicos_os');
-        $hasCustoServ = $this->db->field_exists('precoCusto', 'servicos');
+        $this->load->model('Faturamento_unificado_model');
+        $apuracao = $this->Faturamento_unificado_model->apurarPeriodo([
+            'dataInicial' => $dataInicial,
+            'dataFinal' => $dataFinal,
+            'origem' => $origem,
+            'situacao' => $situacao,
+            'categoria' => $categoria,
+            'busca' => $busca,
+            'incluir_detalhes' => true,
+        ]);
 
-        $categoriasLista = [];
-        if ($hasCatProd) {
-            $catRows = $this->db->query(
-                "SELECT DISTINCT TRIM(categoria) AS cat FROM produtos WHERE categoria IS NOT NULL AND TRIM(categoria) != '' ORDER BY cat ASC"
-            )->result_array();
-            foreach ($catRows as $cr) {
-                $categoriasLista[] = (string) $cr['cat'];
-            }
-        }
+        $categoriasLista = $apuracao['categorias_lista'];
+        $prodsMap = $apuracao['prods_map'];
+        $varsByProd = $apuracao['vars_by_prod'];
+        $clientesAgg = $apuracao['clientes_agg'];
+        $evolucaoAgg = $apuracao['evolucao_agg'];
+        $hasDataFatOs = ! empty($apuracao['has_data_fat_os']);
+        $hasVarVenda = ! empty($apuracao['has_var_venda']);
+        $hasVarOs = ! empty($apuracao['has_var_os']);
 
-        $prodSelect = 'idProdutos, descricao, precoCompra, precoVenda, estoque'
-            . ($hasCatProd ? ', categoria' : ", '' AS categoria")
-            . ($hasAtivoProd ? ', COALESCE(ativo, 1) AS ativo' : ', 1 AS ativo')
-            . ($hasCtrlEstProd ? ', COALESCE(controla_estoque, 1) AS controla_estoque' : ', 1 AS controla_estoque')
-            . ($hasTemVarProd ? ', COALESCE(tem_variacoes, 0) AS tem_variacoes' : ', 0 AS tem_variacoes');
-        $prodsRaw = $this->db->select($prodSelect, false)->get('produtos')->result_array();
-        $prodsMap = [];
-        foreach ($prodsRaw as $pr) {
-            $prodsMap[(int) $pr['idProdutos']] = $pr;
-        }
+        $faturamentoBrutoProd = (float) $apuracao['faturamento_bruto_produtos'];
+        $faturamentoBrutoServ = (float) $apuracao['faturamento_bruto_servicos'];
+        $faturamentoBrutoAvulso = (float) $apuracao['faturamento_bruto_avulsos'];
+        $descontosTotal = (float) $apuracao['descontos'];
+        $faturamentoLiquidoProd = (float) $apuracao['faturamento_produtos'];
+        $faturamentoLiquidoServ = (float) $apuracao['faturamento_servicos'];
+        $faturamentoLiquido = (float) $apuracao['faturamento_liquido'];
+        $faturamentoBruto = (float) $apuracao['faturamento_bruto'];
+        $custoTotalProd = (float) $apuracao['custo_produtos'];
+        $custoTotalServ = (float) $apuracao['custo_servicos'];
+        $custoTotal = (float) $apuracao['custo_total'];
+        $qtdItensTotal = (float) $apuracao['qtd_itens'];
+        $qtdDocs = (int) $apuracao['qtd_documentos'];
 
-        $varsMap = [];
-        $varsByProd = [];
-        if ($hasVarTable) {
-            $varsRaw = $this->db->get('produtos_variacoes')->result_array();
-            foreach ($varsRaw as $vr) {
-                $vid = (int) $vr['id'];
-                $pid = (int) $vr['produtos_id'];
-                $varsMap[$vid] = $vr;
-                $varsByProd[$pid][] = $vr;
-            }
-        }
-
-        $produtosAgg = [];
-        $clientesAgg = [];
-        $evolucaoAgg = [];
-        $docsContados = [];
-
-        $faturamentoBrutoProd = 0.0;
-        $faturamentoBrutoServ = 0.0;
-        $descontosTotal = 0.0;
-        $faturamentoLiquidoProd = 0.0;
-        $faturamentoLiquidoServ = 0.0;
-        $custoTotalProd = 0.0;
-        $custoTotalServ = 0.0;
-        $qtdItensTotal = 0.0;
-
-        $addEvolucao = static function (string $dia, float $fat, float $lucro) use (&$evolucaoAgg) {
-            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $dia)) {
-                return;
-            }
-            if (! isset($evolucaoAgg[$dia])) {
-                $evolucaoAgg[$dia] = ['data' => $dia, 'faturamento' => 0.0, 'lucro' => 0.0];
-            }
-            $evolucaoAgg[$dia]['faturamento'] += $fat;
-            $evolucaoAgg[$dia]['lucro'] += $lucro;
-        };
-
-        $addCliente = static function (int $cid, string $nome, string $docKey, string $dia, float $fat, float $custo) use (&$clientesAgg) {
-            $key = $cid > 0 ? ('c:' . $cid) : ('n:' . mb_strtolower(trim($nome ?: 'Avulso'), 'UTF-8'));
-            if (! isset($clientesAgg[$key])) {
-                $clientesAgg[$key] = [
-                    'clientes_id' => $cid,
-                    'nome' => trim($nome) !== '' ? trim($nome) : 'Consumidor / Avulso',
-                    'docs' => [],
-                    'faturamento' => 0.0,
-                    'custo' => 0.0,
-                    'lucro' => 0.0,
-                    'ultima_compra' => $dia,
-                ];
-            }
-            $clientesAgg[$key]['docs'][$docKey] = true;
-            $clientesAgg[$key]['faturamento'] += $fat;
-            $clientesAgg[$key]['custo'] += $custo;
-            $clientesAgg[$key]['lucro'] += ($fat - $custo);
-            if ($dia > $clientesAgg[$key]['ultima_compra']) {
-                $clientesAgg[$key]['ultima_compra'] = $dia;
-            }
-        };
-
-        if ($origem === '' || $origem === 'venda') {
-            $condSitVenda = $situacao === 'faturados' ? 'AND v.faturado = 1' : '';
-            $selVarV = ($hasVarVenda ? 'iv.variacao_id' : '0') . ' AS variacao_id';
-            $selVarNomeV = ($hasVarNomeVenda ? "COALESCE(iv.variacao_nome, '')" : "''") . ' AS variacao_nome';
-            $selCustoV = ($hasCustoVenda ? 'iv.preco_compra' : 'NULL') . ' AS item_custo';
-            $vendasRows = $this->db->query(
-                "SELECT
-                    v.idVendas AS doc_id,
-                    v.dataVenda AS data_doc,
-                    v.clientes_id,
-                    COALESCE(c.nomeCliente, '') AS nome_cliente,
-                    v.valorTotal AS doc_bruto,
-                    v.valor_desconto AS doc_liq,
-                    iv.produtos_id,
-                    iv.quantidade,
-                    iv.preco,
-                    iv.subTotal,
-                    {$selVarV},
-                    {$selVarNomeV},
-                    {$selCustoV}
-                 FROM vendas v
-                 INNER JOIN itens_de_vendas iv ON iv.vendas_id = v.idVendas
-                 LEFT JOIN clientes c ON c.idClientes = v.clientes_id
-                 WHERE v.dataVenda >= ?
-                   AND v.dataVenda <= ?
-                   AND LOWER(COALESCE(v.status, '')) != 'cancelado'
-                   {$condSitVenda}
-                 ORDER BY v.idVendas ASC",
-                [$dataInicial, $dataFinal]
-            )->result_array();
-
-            $byVenda = [];
-            foreach ($vendasRows as $r) {
-                $byVenda[(int) $r['doc_id']][] = $r;
-            }
-            foreach ($byVenda as $docId => $linhas) {
-                $somaItens = 0.0;
-                foreach ($linhas as $ln) {
-                    $qtd = max(0.0, (float) ($ln['quantidade'] ?? 0));
-                    $sub = (float) ($ln['subTotal'] ?? 0);
-                    $somaItens += $sub > 0 ? $sub : ((float) ($ln['preco'] ?? 0) * $qtd);
-                }
-                $docLiqRaw = (float) ($linhas[0]['doc_liq'] ?? 0);
-                $fatorDesc = ($docLiqRaw > 0 && $somaItens > 0.004 && $docLiqRaw < $somaItens) ? ($docLiqRaw / $somaItens) : 1.0;
-
-                foreach ($linhas as $ln) {
-                    $pid = (int) ($ln['produtos_id'] ?? 0);
-                    $vid = (int) ($ln['variacao_id'] ?? 0);
-                    $pInfo = $prodsMap[$pid] ?? null;
-                    $vInfo = ($vid > 0 && isset($varsMap[$vid])) ? $varsMap[$vid] : null;
-                    $catItem = trim((string) ($pInfo['categoria'] ?? ''));
-                    if ($categoria !== '' && strcasecmp($catItem, $categoria) !== 0) {
-                        continue;
-                    }
-                    $descBase = (string) ($pInfo['descricao'] ?? ('Produto #' . $pid));
-                    $vNome = trim((string) ($ln['variacao_nome'] ?: ($vInfo['nome'] ?? '')));
-                    $labelBusca = mb_strtolower($descBase . ' ' . $vNome . ' ' . $catItem, 'UTF-8');
-                    if ($busca !== '' && mb_strpos($labelBusca, $busca) === false) {
-                        continue;
-                    }
-
-                    $qtd = max(0.0, (float) ($ln['quantidade'] ?? 0));
-                    $brutoItem = (float) ($ln['subTotal'] ?? 0);
-                    if ($brutoItem <= 0) {
-                        $brutoItem = (float) ($ln['preco'] ?? 0) * $qtd;
-                    }
-                    $liqItem = $brutoItem * $fatorDesc;
-                    $descItem = max(0.0, $brutoItem - $liqItem);
-
-                    $custoUnit = 0.0;
-                    if ($ln['item_custo'] !== null && (float) $ln['item_custo'] > 0) {
-                        $custoUnit = (float) $ln['item_custo'];
-                    } elseif ($vInfo && (float) ($vInfo['precoCompra'] ?? 0) > 0) {
-                        $custoUnit = (float) $vInfo['precoCompra'];
-                    } elseif ($pInfo) {
-                        $custoUnit = (float) ($pInfo['precoCompra'] ?? 0);
-                    }
-                    $custoItem = $custoUnit * $qtd;
-                    $lucroItem = $liqItem - $custoItem;
-                    $dataDoc = (string) ($ln['data_doc'] ?? '');
-                    $docKey = 'V:' . $docId;
-
-                    $docsContados[$docKey] = true;
-                    $faturamentoBrutoProd += $brutoItem;
-                    $descontosTotal += $descItem;
-                    $faturamentoLiquidoProd += $liqItem;
-                    $custoTotalProd += $custoItem;
-                    $qtdItensTotal += $qtd;
-
-                    $addEvolucao($dataDoc, $liqItem, $lucroItem);
-                    $addCliente((int) ($ln['clientes_id'] ?? 0), (string) ($ln['nome_cliente'] ?? ''), $docKey, $dataDoc, $liqItem, $custoItem);
-
-                    $pKey = $pid . ':' . ($vid > 0 ? $vid : ($vNome !== '' ? mb_strtolower($vNome, 'UTF-8') : '0'));
-                    if (! isset($produtosAgg[$pKey])) {
-                        $estAtual = $vInfo ? (int) ($vInfo['estoque'] ?? 0) : (int) ($pInfo['estoque'] ?? 0);
-                        $produtosAgg[$pKey] = [
-                            'produtos_id' => $pid,
-                            'variacao_id' => $vid,
-                            'descricao' => $descBase,
-                            'variacao_nome' => $vNome,
-                            'categoria' => $catItem !== '' ? $catItem : 'Sem categoria',
-                            'qtd_vendida' => 0.0,
-                            'faturamento_liquido' => 0.0,
-                            'custo_total' => 0.0,
-                            'lucro' => 0.0,
-                            'estoque_atual' => $estAtual,
-                            'origem_vendas' => 0.0,
-                            'origem_os' => 0.0,
-                        ];
-                    }
-                    $produtosAgg[$pKey]['qtd_vendida'] += $qtd;
-                    $produtosAgg[$pKey]['origem_vendas'] += $qtd;
-                    $produtosAgg[$pKey]['faturamento_liquido'] += $liqItem;
-                    $produtosAgg[$pKey]['custo_total'] += $custoItem;
-                    $produtosAgg[$pKey]['lucro'] += $lucroItem;
-                }
-            }
-        }
-
-        if ($origem === '' || $origem === 'os') {
-            $condSitOs = $situacao === 'faturados' ? 'AND o.faturado = 1' : '';
-            $dataExprOs = $hasDataFatOs ? 'COALESCE(o.data_faturamento, o.dataFinal, o.dataInicial)' : 'COALESCE(o.dataFinal, o.dataInicial)';
-            $selVarO = ($hasVarOs ? 'po.variacao_id' : '0') . ' AS variacao_id';
-            $selVarNomeO = ($hasVarNomeOs ? "COALESCE(po.variacao_nome, '')" : "''") . ' AS variacao_nome';
-            $selCustoO = ($hasCustoOs ? 'po.preco_compra' : 'NULL') . ' AS item_custo';
-
-            $osProds = $this->db->query(
-                "SELECT
-                    o.idOs AS doc_id,
-                    {$dataExprOs} AS data_doc,
-                    o.clientes_id,
-                    COALESCE(c.nomeCliente, '') AS nome_cliente,
-                    o.valorTotal AS doc_bruto,
-                    o.valor_desconto AS doc_liq,
-                    po.produtos_id,
-                    po.quantidade,
-                    po.preco,
-                    po.subTotal,
-                    {$selVarO},
-                    {$selVarNomeO},
-                    {$selCustoO}
-                 FROM os o
-                 INNER JOIN produtos_os po ON po.os_id = o.idOs
-                 LEFT JOIN clientes c ON c.idClientes = o.clientes_id
-                 WHERE {$dataExprOs} >= ?
-                   AND {$dataExprOs} <= ?
-                   AND LOWER(COALESCE(o.status, '')) != 'cancelado'
-                   {$condSitOs}",
-                [$dataInicial, $dataFinal]
-            )->result_array();
-
-            $selCustoServ = $hasCustoServOs
-                ? ($hasCustoServ ? 'COALESCE(NULLIF(so.preco_custo, 0), s.precoCusto, 0)' : 'COALESCE(so.preco_custo, 0)')
-                : ($hasCustoServ ? 'COALESCE(s.precoCusto, 0)' : '0');
-
-            $osServs = $this->db->query(
-                "SELECT
-                    o.idOs AS doc_id,
-                    {$dataExprOs} AS data_doc,
-                    o.clientes_id,
-                    COALESCE(c.nomeCliente, '') AS nome_cliente,
-                    o.valorTotal AS doc_bruto,
-                    o.valor_desconto AS doc_liq,
-                    so.quantidade,
-                    so.preco,
-                    CASE WHEN COALESCE(so.desconto, 0) > 0 THEN so.subTotal ELSE COALESCE(NULLIF(so.subTotal, 0), so.preco * COALESCE(NULLIF(so.quantidade, 0), 1)) END AS sub_calc,
-                    {$selCustoServ} AS custo_unit
-                 FROM os o
-                 INNER JOIN servicos_os so ON so.os_id = o.idOs
-                 LEFT JOIN servicos s ON s.idServicos = so.servicos_id
-                 LEFT JOIN clientes c ON c.idClientes = o.clientes_id
-                 WHERE {$dataExprOs} >= ?
-                   AND {$dataExprOs} <= ?
-                   AND LOWER(COALESCE(o.status, '')) != 'cancelado'
-                   {$condSitOs}",
-                [$dataInicial, $dataFinal]
-            )->result_array();
-
-            $osSomaItens = [];
-            foreach ($osProds as $r) {
-                $did = (int) $r['doc_id'];
-                $qtd = max(0.0, (float) ($r['quantidade'] ?? 0));
-                $sub = (float) ($r['subTotal'] ?? 0);
-                $osSomaItens[$did] = ($osSomaItens[$did] ?? 0.0) + ($sub > 0 ? $sub : ((float) ($r['preco'] ?? 0) * $qtd));
-            }
-            foreach ($osServs as $r) {
-                $did = (int) $r['doc_id'];
-                $osSomaItens[$did] = ($osSomaItens[$did] ?? 0.0) + (float) ($r['sub_calc'] ?? 0);
-            }
-
-            foreach ($osProds as $ln) {
-                $docId = (int) $ln['doc_id'];
-                $somaDoc = (float) ($osSomaItens[$docId] ?? 0);
-                $docLiqRaw = (float) ($ln['doc_liq'] ?? 0);
-                $fatorDesc = ($docLiqRaw > 0 && $somaDoc > 0.004 && $docLiqRaw < $somaDoc) ? ($docLiqRaw / $somaDoc) : 1.0;
-
-                $pid = (int) ($ln['produtos_id'] ?? 0);
-                $vid = (int) ($ln['variacao_id'] ?? 0);
-                $pInfo = $prodsMap[$pid] ?? null;
-                $vInfo = ($vid > 0 && isset($varsMap[$vid])) ? $varsMap[$vid] : null;
-                $catItem = trim((string) ($pInfo['categoria'] ?? ''));
-                if ($categoria !== '' && strcasecmp($catItem, $categoria) !== 0) {
-                    continue;
-                }
-                $descBase = (string) ($pInfo['descricao'] ?? ('Produto #' . $pid));
-                $vNome = trim((string) ($ln['variacao_nome'] ?: ($vInfo['nome'] ?? '')));
-                $labelBusca = mb_strtolower($descBase . ' ' . $vNome . ' ' . $catItem, 'UTF-8');
-                if ($busca !== '' && mb_strpos($labelBusca, $busca) === false) {
-                    continue;
-                }
-
-                $qtd = max(0.0, (float) ($ln['quantidade'] ?? 0));
-                $brutoItem = (float) ($ln['subTotal'] ?? 0);
-                if ($brutoItem <= 0) {
-                    $brutoItem = (float) ($ln['preco'] ?? 0) * $qtd;
-                }
-                $liqItem = $brutoItem * $fatorDesc;
-                $descItem = max(0.0, $brutoItem - $liqItem);
-
-                $custoUnit = 0.0;
-                if ($ln['item_custo'] !== null && (float) $ln['item_custo'] > 0) {
-                    $custoUnit = (float) $ln['item_custo'];
-                } elseif ($vInfo && (float) ($vInfo['precoCompra'] ?? 0) > 0) {
-                    $custoUnit = (float) $vInfo['precoCompra'];
-                } elseif ($pInfo) {
-                    $custoUnit = (float) ($pInfo['precoCompra'] ?? 0);
-                }
-                $custoItem = $custoUnit * $qtd;
-                $lucroItem = $liqItem - $custoItem;
-                $dataDoc = (string) ($ln['data_doc'] ?? '');
-                $docKey = 'O:' . $docId;
-
-                $docsContados[$docKey] = true;
-                $faturamentoBrutoProd += $brutoItem;
-                $descontosTotal += $descItem;
-                $faturamentoLiquidoProd += $liqItem;
-                $custoTotalProd += $custoItem;
-                $qtdItensTotal += $qtd;
-
-                $addEvolucao($dataDoc, $liqItem, $lucroItem);
-                $addCliente((int) ($ln['clientes_id'] ?? 0), (string) ($ln['nome_cliente'] ?? ''), $docKey, $dataDoc, $liqItem, $custoItem);
-
-                $pKey = $pid . ':' . ($vid > 0 ? $vid : ($vNome !== '' ? mb_strtolower($vNome, 'UTF-8') : '0'));
-                if (! isset($produtosAgg[$pKey])) {
-                    $estAtual = $vInfo ? (int) ($vInfo['estoque'] ?? 0) : (int) ($pInfo['estoque'] ?? 0);
-                    $produtosAgg[$pKey] = [
-                        'produtos_id' => $pid,
-                        'variacao_id' => $vid,
-                        'descricao' => $descBase,
-                        'variacao_nome' => $vNome,
-                        'categoria' => $catItem !== '' ? $catItem : 'Sem categoria',
-                        'qtd_vendida' => 0.0,
-                        'faturamento_liquido' => 0.0,
-                        'custo_total' => 0.0,
-                        'lucro' => 0.0,
-                        'estoque_atual' => $estAtual,
-                        'origem_vendas' => 0.0,
-                        'origem_os' => 0.0,
-                    ];
-                }
-                $produtosAgg[$pKey]['qtd_vendida'] += $qtd;
-                $produtosAgg[$pKey]['origem_os'] += $qtd;
-                $produtosAgg[$pKey]['faturamento_liquido'] += $liqItem;
-                $produtosAgg[$pKey]['custo_total'] += $custoItem;
-                $produtosAgg[$pKey]['lucro'] += $lucroItem;
-            }
-
-            if ($categoria === '' && $busca === '') {
-                foreach ($osServs as $ln) {
-                    $docId = (int) $ln['doc_id'];
-                    $somaDoc = (float) ($osSomaItens[$docId] ?? 0);
-                    $docLiqRaw = (float) ($ln['doc_liq'] ?? 0);
-                    $fatorDesc = ($docLiqRaw > 0 && $somaDoc > 0.004 && $docLiqRaw < $somaDoc) ? ($docLiqRaw / $somaDoc) : 1.0;
-
-                    $qtd = max(0.0, (float) ($ln['quantidade'] ?? 1));
-                    $brutoItem = (float) ($ln['sub_calc'] ?? 0);
-                    $liqItem = $brutoItem * $fatorDesc;
-                    $descItem = max(0.0, $brutoItem - $liqItem);
-                    $custoItem = (float) ($ln['custo_unit'] ?? 0) * ($qtd > 0 ? $qtd : 1);
-                    $lucroItem = $liqItem - $custoItem;
-                    $dataDoc = (string) ($ln['data_doc'] ?? '');
-                    $docKey = 'O:' . $docId;
-
-                    $docsContados[$docKey] = true;
-                    $faturamentoBrutoServ += $brutoItem;
-                    $descontosTotal += $descItem;
-                    $faturamentoLiquidoServ += $liqItem;
-                    $custoTotalServ += $custoItem;
-                    $addEvolucao($dataDoc, $liqItem, $lucroItem);
-                    $addCliente((int) ($ln['clientes_id'] ?? 0), (string) ($ln['nome_cliente'] ?? ''), $docKey, $dataDoc, $liqItem, $custoItem);
-                }
-            }
-        }
+        $produtosLista = $apuracao['produtos_lista'];
+        $curvaAbc = $apuracao['curva_abc'];
+        $abcResumo = $apuracao['abc_resumo'];
 
         $despesasOperacionais = 0.0;
         $avariasTotal = 0.0;
@@ -2105,19 +1754,6 @@ class Relatorios_model extends CI_Model
             }
         }
 
-        $fatProdTotal = $faturamentoLiquidoProd;
-        $produtosLista = [];
-        foreach ($produtosAgg as $p) {
-            $p['qtd_vendida'] = round($p['qtd_vendida'], 2);
-            $p['faturamento_liquido'] = round($p['faturamento_liquido'], 2);
-            $p['custo_total'] = round($p['custo_total'], 2);
-            $p['lucro'] = round($p['lucro'], 2);
-            $p['preco_medio'] = $p['qtd_vendida'] > 0 ? round($p['faturamento_liquido'] / $p['qtd_vendida'], 2) : 0.0;
-            $p['margem_pct'] = $p['faturamento_liquido'] > 0.004 ? round(($p['lucro'] / $p['faturamento_liquido']) * 100.0, 2) : 0.0;
-            $p['participacao_pct'] = $fatProdTotal > 0.004 ? round(($p['faturamento_liquido'] / $fatProdTotal) * 100.0, 2) : 0.0;
-            $produtosLista[] = $p;
-        }
-
         $maisVendidos = $produtosLista;
         usort($maisVendidos, static function ($a, $b) {
             if ($b['qtd_vendida'] != $a['qtd_vendida']) {
@@ -2133,34 +1769,6 @@ class Relatorios_model extends CI_Model
             }
             return $b['margem_pct'] <=> $a['margem_pct'];
         });
-
-        $curvaAbc = $produtosLista;
-        usort($curvaAbc, static function ($a, $b) {
-            return $b['faturamento_liquido'] <=> $a['faturamento_liquido'];
-        });
-        $acum = 0.0;
-        $abcResumo = [
-            'A' => ['qtd' => 0, 'faturamento' => 0.0, 'pct' => 0.0],
-            'B' => ['qtd' => 0, 'faturamento' => 0.0, 'pct' => 0.0],
-            'C' => ['qtd' => 0, 'faturamento' => 0.0, 'pct' => 0.0],
-        ];
-        foreach ($curvaAbc as &$itemAbc) {
-            $acum += $itemAbc['faturamento_liquido'];
-            $acumPct = $fatProdTotal > 0.004 ? ($acum / $fatProdTotal) * 100.0 : 100.0;
-            $classe = $acumPct <= 80.0 ? 'A' : ($acumPct <= 95.0 ? 'B' : 'C');
-            if ($abcResumo['A']['qtd'] === 0 && $itemAbc['faturamento_liquido'] > 0) {
-                $classe = 'A';
-            }
-            $itemAbc['acumulado_pct'] = round(min(100.0, $acumPct), 2);
-            $itemAbc['classe_abc'] = $classe;
-            $abcResumo[$classe]['qtd']++;
-            $abcResumo[$classe]['faturamento'] += $itemAbc['faturamento_liquido'];
-        }
-        unset($itemAbc);
-        foreach (['A', 'B', 'C'] as $cl) {
-            $abcResumo[$cl]['faturamento'] = round($abcResumo[$cl]['faturamento'], 2);
-            $abcResumo[$cl]['pct'] = $fatProdTotal > 0.004 ? round(($abcResumo[$cl]['faturamento'] / $fatProdTotal) * 100.0, 2) : 0.0;
-        }
 
         $corteParado = date('Y-m-d', strtotime("-{$diasParado} days"));
         $ultimaSaidaVenda = [];
@@ -2298,13 +1906,8 @@ class Relatorios_model extends CI_Model
             ];
         }
 
-        $faturamentoBruto = round($faturamentoBrutoProd + $faturamentoBrutoServ, 2);
-        $descontosTotal = round($descontosTotal, 2);
-        $faturamentoLiquido = round($faturamentoLiquidoProd + $faturamentoLiquidoServ, 2);
-        $custoTotal = round($custoTotalProd + $custoTotalServ, 2);
         $lucroBruto = round($faturamentoLiquido - $custoTotal, 2);
         $resultadoLiquido = round($lucroBruto - $despesasOperacionais - $avariasTotal, 2);
-        $qtdDocs = count($docsContados);
 
         $resumo = [
             'faturamento_bruto' => $faturamentoBruto,
@@ -2312,6 +1915,7 @@ class Relatorios_model extends CI_Model
             'faturamento_liquido' => $faturamentoLiquido,
             'faturamento_produtos' => round($faturamentoLiquidoProd, 2),
             'faturamento_servicos' => round($faturamentoLiquidoServ, 2),
+            'faturamento_avulsos' => round($faturamentoBrutoAvulso > 0 ? $apuracao['faturamento_avulsos'] : 0.0, 2),
             'custo_total' => $custoTotal,
             'custo_produtos' => round($custoTotalProd, 2),
             'custo_servicos' => round($custoTotalServ, 2),
@@ -2331,6 +1935,11 @@ class Relatorios_model extends CI_Model
         $dre = [
             ['label' => 'Receita Bruta de Produtos', 'valor' => round($faturamentoBrutoProd, 2), 'tipo' => 'pos'],
             ['label' => 'Receita Bruta de Serviços', 'valor' => round($faturamentoBrutoServ, 2), 'tipo' => 'pos'],
+        ];
+        if ($faturamentoBrutoAvulso > 0.004) {
+            $dre[] = ['label' => 'Receita Bruta Avulsa', 'valor' => round($faturamentoBrutoAvulso, 2), 'tipo' => 'pos'];
+        }
+        $dre = array_merge($dre, [
             ['label' => '(-) Descontos Concedidos', 'valor' => -$descontosTotal, 'tipo' => 'neg'],
             ['label' => '(=) Receita Operacional Líquida', 'valor' => $faturamentoLiquido, 'tipo' => 'subtotal'],
             ['label' => '(-) Custo das Mercadorias (CMV)', 'valor' => -round($custoTotalProd, 2), 'tipo' => 'neg'],
@@ -2339,7 +1948,7 @@ class Relatorios_model extends CI_Model
             ['label' => '(-) Despesas Operacionais', 'valor' => -$despesasOperacionais, 'tipo' => 'neg'],
             ['label' => '(-) Avarias e Perdas', 'valor' => -$avariasTotal, 'tipo' => 'neg'],
             ['label' => '(=) Resultado Líquido Gerencial', 'valor' => $resultadoLiquido, 'tipo' => 'total'],
-        ];
+        ]);
 
         return [
             'resumo' => $resumo,

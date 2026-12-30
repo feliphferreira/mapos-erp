@@ -506,11 +506,18 @@ class Notificacoes_lib
 
             $fluxoOrigem = (string) ($props['fluxo_origem'] ?? '');
             $fluxoNome = $this->limparTexto($props['fluxo_nome'] ?? '', 40);
+            $tipoRotulo = (string) ($props['tipo_rotulo'] ?? 'padrao');
             $permiteConcluir = ! isset($props['permite_concluir']) || (bool) $props['permite_concluir'];
             $isOnibusOuTransporte = (bool) preg_match('/\b(onibus|ônibus|transporte|rota|viagem|van)\b/iu', $fluxoNome);
-            $isAgendaGeral = ($fluxoOrigem === 'sistema_os' || mb_stripos($fluxoNome, 'geral') !== false) && ! $isOnibusOuTransporte;
 
-            // Agenda de ônibus / fluxos auxiliares não ficam marcados como atrasados
+            // Horários de ônibus/permanência nunca entram na contagem nem nas notificações
+            if ($tipoRotulo === 'permanencia' || $isOnibusOuTransporte) {
+                continue;
+            }
+
+            $isAgendaGeral = ($fluxoOrigem === 'sistema_os' || mb_stripos($fluxoNome, 'geral') !== false);
+
+            // Fluxos auxiliares fora da Agenda Geral não ficam marcados como atrasados
             if (! $isAgendaGeral && $dataIni < $hoje) {
                 continue;
             }

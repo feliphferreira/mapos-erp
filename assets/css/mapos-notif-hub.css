@@ -334,32 +334,6 @@ body.dark .mapos-notif-fab:hover {
     box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
 }
 
-.mapos-notif-bubble-btn--prefs {
-    color: #475569 !important;
-    font-size: 18px;
-}
-
-.mapos-notif-bubble-btn--prefs:hover,
-.mapos-notif-bubble-row.is-active .mapos-notif-bubble-btn--prefs {
-    background: #475569 !important;
-    border-color: #475569 !important;
-    color: #ffffff !important;
-}
-
-html.mapos-theme-dark .mapos-notif-bubble-btn--prefs,
-body.dark .mapos-notif-bubble-btn--prefs {
-    color: #cbd5e1 !important;
-}
-
-html.mapos-theme-dark .mapos-notif-bubble-btn--prefs:hover,
-html.mapos-theme-dark .mapos-notif-bubble-row.is-active .mapos-notif-bubble-btn--prefs,
-body.dark .mapos-notif-bubble-btn--prefs:hover,
-body.dark .mapos-notif-bubble-row.is-active .mapos-notif-bubble-btn--prefs {
-    background: #334155 !important;
-    border-color: #475569 !important;
-    color: #ffffff !important;
-}
-
 /* Mini popup paginado */
 .mapos-notif-card {
     position: fixed;

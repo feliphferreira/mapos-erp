@@ -235,34 +235,6 @@
         }
         bubblesWrap.innerHTML = '';
 
-        var totalRows = state.modulos.length + 1;
-
-        // Bolinha neutra de Preferências no topo da pilha
-        var prefRow = createEl('div', 'mapos-notif-bubble-row mapos-notif-bubble-row--prefs');
-        prefRow.style.setProperty('--idx', String(totalRows - 1));
-        prefRow.style.setProperty('--nh-mod-color', '#475569');
-        prefRow.setAttribute('data-module-id', '__prefs__');
-
-        var prefLbl = createEl('button', 'mapos-notif-bubble-label', 'Preferências');
-        prefLbl.type = 'button';
-        prefLbl.setAttribute('aria-label', 'Abrir preferências de notificações');
-
-        var prefB = createEl('button', 'mapos-notif-bubble-btn mapos-notif-bubble-btn--prefs');
-        prefB.type = 'button';
-        prefB.title = 'Preferências';
-        prefB.setAttribute('aria-label', 'Preferências de notificações');
-        prefB.appendChild(createEl('i', 'bx bx-slider-alt'));
-
-        function onOpenPrefs(e) {
-            e.stopPropagation();
-            openPrefs();
-        }
-        prefLbl.addEventListener('click', onOpenPrefs);
-        prefB.addEventListener('click', onOpenPrefs);
-        prefRow.appendChild(prefLbl);
-        prefRow.appendChild(prefB);
-        bubblesWrap.appendChild(prefRow);
-
         state.modulos.forEach(function (mod, idx) {
             var row = createEl('div', 'mapos-notif-bubble-row');
             if (!state.showingPrefs && state.activeModuleId === mod.id) {
@@ -593,6 +565,8 @@
         }
         if (state.expanded) {
             closeAll();
+        } else if (!state.modulos.length) {
+            openPrefs();
         } else {
             state.expanded = true;
             updateHubClasses();

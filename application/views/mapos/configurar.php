@@ -4124,14 +4124,10 @@
                                             <span>Banco de Dados</span>
                                         </h5>
                                         <p class="ota-card-desc">
-                                            Faça backup ou atualize a estrutura do banco de dados.
+                                            Aplique atualizações pendentes na estrutura do banco de dados.
                                         </p>
                                     </div>
                                     <div class="ota-card-actions">
-                                        <a target="_blank" title="Fazer Backup do Banco de Dados" class="button btn btn-inverse" href="<?= site_url('mapos/backup') ?>">
-                                            <span class="button__icon"><i class="bx bx-download"></i></span>
-                                            <span class="button__text2">Backup</span>
-                                        </a>
                                         <button href="#modal-confirmabanco" data-toggle="modal" type="button" class="button btn btn-warning">
                                             <span class="button__icon"><i class="bx bx-sync"></i></span>
                                             <span class="button__text2">Atualizar Banco</span>

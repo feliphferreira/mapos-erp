@@ -685,7 +685,6 @@ $appTitle = ! empty($configuration['app_name']) ? (string) $configuration['app_n
             <?php endif; ?>
             <?php if ($cSisNav) : ?><li><a href="<?= site_url('mapos/configurar') ?>">Sistema</a></li><?php endif; ?>
             <?php if ($cUsrNav) : ?><li><a href="<?= site_url('usuarios') ?>">Usuários</a></li><?php endif; ?>
-            <?php if ($vVendNav) : ?><li><a href="<?= site_url('vendedores') ?>">Vendedores</a></li><?php endif; ?>
             <?php if ($cEmitNav) : ?><li><a href="<?= site_url('mapos/emitente') ?>">Emitente</a></li><?php endif; ?>
             <?php if ($cPermNav) : ?><li><a href="<?= site_url('permissoes') ?>">Permissões</a></li><?php endif; ?>
             <?php if ($cAudNav) : ?><li><a href="<?= site_url('auditoria') ?>">Auditoria</a></li><?php endif; ?>

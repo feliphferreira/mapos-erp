@@ -2,27 +2,56 @@
     exit('No direct script access allowed');
 }
 $permissaoQs = $this->session->userdata('permissao');
-$atalhosRapidos = [];
+$atalhosAcoes = [];
+if ($this->permission->checkPermission($permissaoQs, 'vPdv')) {
+    $atalhosAcoes[] = ['titulo' => 'Frente de Caixa', 'subtitulo' => 'Abrir PDV rápido', 'icone' => 'bx-store-alt', 'url' => site_url('pdv')];
+}
 if ($this->permission->checkPermission($permissaoQs, 'aOs')) {
-    $atalhosRapidos[] = ['titulo' => 'Nova Ordem de Serviço', 'subtitulo' => 'Abrir O.S.', 'icone' => 'bx-plus-circle', 'url' => site_url('os/adicionar')];
+    $atalhosAcoes[] = ['titulo' => 'Nova Ordem de Serviço', 'subtitulo' => 'Abrir O.S.', 'icone' => 'bx-plus-circle', 'url' => site_url('os/adicionar')];
 }
 if ($this->permission->checkPermission($permissaoQs, 'aVenda')) {
-    $atalhosRapidos[] = ['titulo' => 'Nova Venda', 'subtitulo' => 'Iniciar venda rápida', 'icone' => 'bx-cart-alt', 'url' => site_url('vendas/adicionar')];
+    $atalhosAcoes[] = ['titulo' => 'Nova Venda', 'subtitulo' => 'Iniciar venda', 'icone' => 'bx-cart-alt', 'url' => site_url('vendas/adicionar')];
 }
 if ($this->permission->checkPermission($permissaoQs, 'aCliente')) {
-    $atalhosRapidos[] = ['titulo' => 'Novo Cliente', 'subtitulo' => 'Cadastrar cliente/fornecedor', 'icone' => 'bx-user-plus', 'url' => site_url('clientes/adicionar')];
+    $atalhosAcoes[] = ['titulo' => 'Novo Cliente', 'subtitulo' => 'Cadastrar cliente ou fornecedor', 'icone' => 'bx-user-plus', 'url' => site_url('clientes/adicionar')];
 }
-if ($this->permission->checkPermission($permissaoQs, 'vOs')) {
-    $atalhosRapidos[] = ['titulo' => 'Agenda & Fluxos', 'subtitulo' => 'Horários e fluxos de trabalho', 'icone' => 'bx-calendar-event', 'url' => site_url('agenda')];
+
+$atalhosModulos = [];
+if ($this->permission->checkPermission($permissaoQs, 'vAgenda')) {
+    $atalhosModulos[] = ['titulo' => 'Agenda & Fluxos', 'subtitulo' => 'Horários e fluxos de trabalho', 'icone' => 'bx-calendar-event', 'url' => site_url('agenda')];
 }
 if ($this->permission->checkPermission($permissaoQs, 'vProduto')) {
-    $atalhosRapidos[] = ['titulo' => 'Produtos & Estoque', 'subtitulo' => 'Consultar peças e variações', 'icone' => 'bx-package', 'url' => site_url('produtos')];
+    $atalhosModulos[] = ['titulo' => 'Produtos & Estoque', 'subtitulo' => 'Peças, variações e histórico', 'icone' => 'bx-package', 'url' => site_url('produtos')];
+}
+if ($this->permission->checkPermission($permissaoQs, 'rProduto')) {
+    $atalhosModulos[] = ['titulo' => 'Raio-X de Produtos', 'subtitulo' => 'Vendas, margem e lucro por item', 'icone' => 'bx-analyse', 'url' => site_url('relatorios/produtos')];
+}
+if ($this->permission->checkPermission($permissaoQs, 'vPedidoCompra')) {
+    $atalhosModulos[] = ['titulo' => 'Pedido de Compra', 'subtitulo' => 'Prioridades e pedidos de clientes', 'icone' => 'bx-notepad', 'url' => site_url('pedido_compra')];
+}
+if ($this->permission->checkPermission($permissaoQs, 'vPosServico')) {
+    $atalhosModulos[] = ['titulo' => 'Pós-Serviço', 'subtitulo' => 'Feedbacks, retornos e cupons', 'icone' => 'bx-heart-circle', 'url' => site_url('pos_servico')];
+}
+if (
+    $this->permission->checkPermission($permissaoQs, 'vVendedores')
+    || $this->permission->checkPermission($permissaoQs, 'rDesempenho')
+    || $this->permission->checkPermission($permissaoQs, 'cUsuario')
+    || $this->permission->checkPermission($permissaoQs, 'cSistema')
+) {
+    $atalhosModulos[] = ['titulo' => 'Vendedores', 'subtitulo' => 'Carteira, metas e comissões', 'icone' => 'bx-user-check', 'url' => site_url('vendedores')];
 }
 if ($this->permission->checkPermission($permissaoQs, 'vLancamento')) {
-    $atalhosRapidos[] = ['titulo' => 'Lançamentos Financeiros', 'subtitulo' => 'Receitas e despesas', 'icone' => 'bx-wallet', 'url' => site_url('financeiro/lancamentos')];
+    $atalhosModulos[] = ['titulo' => 'Lançamentos Financeiros', 'subtitulo' => 'Receitas e despesas', 'icone' => 'bx-wallet', 'url' => site_url('financeiro/lancamentos')];
 }
 if ($this->permission->checkPermission($permissaoQs, 'cSistema')) {
-    $atalhosRapidos[] = ['titulo' => 'Configurações do Sistema', 'subtitulo' => 'Gerais, financeiro, atualizações e status', 'icone' => 'bx-cog', 'url' => site_url('mapos/configurar')];
+    $atalhosModulos[] = ['titulo' => 'Atualizações', 'subtitulo' => 'Verificar novas versões', 'icone' => 'bxl-github', 'url' => site_url('mapos/configurar?tab=atualizacoes')];
+}
+$atalhosGrupos = [];
+if (! empty($atalhosAcoes)) {
+    $atalhosGrupos[] = ['rotulo' => 'Ações Rápidas', 'icone' => 'bx-bolt-circle', 'itens' => $atalhosAcoes];
+}
+if (! empty($atalhosModulos)) {
+    $atalhosGrupos[] = ['rotulo' => 'Módulos & Análises', 'icone' => 'bx-grid-alt', 'itens' => $atalhosModulos];
 }
 ?>
 <style>
@@ -288,6 +317,81 @@ if ($this->permission->checkPermission($permissaoQs, 'cSistema')) {
         font-family: inherit;
     }
 
+    .mapos-qs-filters {
+        display: none;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 12px;
+        border-bottom: 1px solid #e2e8f0;
+        background: #ffffff;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        white-space: nowrap;
+        scrollbar-width: none;
+        flex-shrink: 0;
+    }
+
+    .mapos-qs-filters::-webkit-scrollbar {
+        display: none;
+    }
+
+    .mapos-qs-filters.is-visible {
+        display: flex;
+    }
+
+    .mapos-qs-filter-pill {
+        flex: 0 0 auto;
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
+        color: #334155;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 11.5px;
+        font-weight: 700;
+        line-height: 1.25;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .mapos-qs-filter-pill:hover {
+        border-color: #0284c7;
+        color: #0369a1;
+    }
+
+    .mapos-qs-filter-pill.is-active {
+        background: #0284c7;
+        border-color: #0284c7;
+        color: #ffffff;
+    }
+
+    .mapos-qs-count {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #64748b;
+    }
+
+    html.mapos-theme-dark .mapos-qs-filters {
+        background: #171b2b;
+        border-color: #2e3650;
+    }
+
+    html.mapos-theme-dark .mapos-qs-filter-pill {
+        background: #232a40;
+        border-color: #334155;
+        color: #cbd5e1;
+    }
+
+    html.mapos-theme-dark .mapos-qs-filter-pill.is-active {
+        background: #0284c7;
+        border-color: #0284c7;
+        color: #ffffff;
+    }
+
+    html.mapos-theme-dark .mapos-qs-count {
+        color: #94a3b8;
+    }
+
     #mapos-qs-full-search {
         font-weight: 700;
         color: #0284c7;
@@ -388,15 +492,17 @@ if ($this->permission->checkPermission($permissaoQs, 'cSistema')) {
     <div id="mapos-quick-search-dialog">
         <div class="mapos-qs-header">
             <i class="bx bx-search-alt"></i>
-            <input id="mapos-qs-input" type="search" autocomplete="off" placeholder="Buscar O.S., venda, cliente, produto, serviço ou configuração..." />
+            <input id="mapos-qs-input" type="search" autocomplete="off" placeholder="Buscar O.S., venda, cliente, produto, financeiro, agenda, checklist ou módulo..." />
             <button type="button" id="mapos-qs-close" class="mapos-qs-close-btn">ESC</button>
         </div>
+        <div id="mapos-qs-filters" class="mapos-qs-filters" role="tablist" aria-label="Filtrar resultados por categoria"></div>
         <div id="mapos-qs-body" class="mapos-qs-body"></div>
         <div class="mapos-qs-footer">
             <div class="mapos-qs-footer-hints">
                 <span><span class="mapos-qs-kbd">↑</span> <span class="mapos-qs-kbd">↓</span> navegar</span>
                 <span><span class="mapos-qs-kbd">Enter</span> abrir</span>
                 <span><span class="mapos-qs-kbd">Esc</span> fechar</span>
+                <span id="mapos-qs-count" class="mapos-qs-count"></span>
             </div>
             <a id="mapos-qs-full-search" href="<?= site_url('mapos/pesquisar'); ?>">Pesquisa completa &rarr;</a>
         </div>
@@ -410,7 +516,7 @@ if ($this->permission->checkPermission($permissaoQs, 'cSistema')) {
     }
     window.__maposQuickSearchInit = true;
 
-    var ATALHOS = <?= json_encode($atalhosRapidos, JSON_UNESCAPED_UNICODE); ?>;
+    var ATALHOS_GRUPOS = <?= json_encode($atalhosGrupos, JSON_UNESCAPED_UNICODE); ?>;
     var BUSCA_URL = <?= json_encode(site_url('mapos/buscaRapida')); ?>;
     var PESQUISA_URL = <?= json_encode(site_url('mapos/pesquisar')); ?>;
 
@@ -433,12 +539,29 @@ if ($this->permission->checkPermission($permissaoQs, 'cSistema')) {
         }
 
         var $input = $('#mapos-qs-input');
+        var $filters = $('#mapos-qs-filters');
         var $body = $('#mapos-qs-body');
+        var $count = $('#mapos-qs-count');
         var $fullLink = $('#mapos-qs-full-search');
         var activeIdx = -1;
         var debounceTimer = null;
         var currentReq = null;
         var reqSeq = 0;
+        var lastGrupos = [];
+        var lastTermo = '';
+        var activeFilter = 'todos';
+
+        function scrollItemInsideBody(el) {
+            if (!el || !$body[0]) return;
+            var bodyEl = $body[0];
+            var br = bodyEl.getBoundingClientRect();
+            var er = el.getBoundingClientRect();
+            if (er.top < br.top) {
+                bodyEl.scrollTop -= (br.top - er.top) + 8;
+            } else if (er.bottom > br.bottom) {
+                bodyEl.scrollTop += (er.bottom - br.bottom) + 8;
+            }
+        }
 
         function setActive(idx) {
             var $items = $body.find('.mapos-qs-item');
@@ -451,18 +574,42 @@ if ($this->permission->checkPermission($permissaoQs, 'cSistema')) {
             activeIdx = idx;
             $items.removeClass('is-active');
             var $cur = $items.eq(activeIdx).addClass('is-active');
-            if ($cur[0] && typeof $cur[0].scrollIntoView === 'function') {
-                $cur[0].scrollIntoView({ block: 'nearest' });
+            scrollItemInsideBody($cur[0]);
+        }
+
+        function renderFilterPills(grupos) {
+            if (!grupos || grupos.length < 2) {
+                $filters.removeClass('is-visible').empty();
+                return;
             }
+            var totalAll = 0;
+            grupos.forEach(function(g) { totalAll += (g.itens ? g.itens.length : 0); });
+            var html = '<button type="button" class="mapos-qs-filter-pill' + (activeFilter === 'todos' ? ' is-active' : '') + '" data-qs-filter="todos">Todos · ' + totalAll + '</button>';
+            grupos.forEach(function(g) {
+                if (!g.itens || !g.itens.length) return;
+                html += '<button type="button" class="mapos-qs-filter-pill' + (activeFilter === g.chave ? ' is-active' : '') + '" data-qs-filter="' + esc(g.chave) + '">' + esc(g.rotulo) + ' · ' + g.itens.length + '</button>';
+            });
+            $filters.html(html).addClass('is-visible');
         }
 
         function renderAtalhos() {
-            var html = '<div class="mapos-qs-group-title"><i class="bx bx-bolt-circle"></i> Atalhos Rápidos</div>';
-            if (!ATALHOS.length) {
-                html += '<div class="mapos-qs-empty">Digite pelo menos 2 caracteres para pesquisar.</div>';
-            } else {
-                ATALHOS.forEach(function(item, i) {
-                    html += '<a class="mapos-qs-item' + (i === 0 ? ' is-active' : '') + '" href="' + esc(item.url) + '">' +
+            lastGrupos = [];
+            lastTermo = '';
+            activeFilter = 'todos';
+            $filters.removeClass('is-visible').empty();
+            $count.text('');
+            if (!ATALHOS_GRUPOS.length) {
+                $body.html('<div class="mapos-qs-empty">Digite pelo menos 2 caracteres para pesquisar.</div>');
+                activeIdx = -1;
+                return;
+            }
+            var html = '';
+            var first = true;
+            ATALHOS_GRUPOS.forEach(function(grp) {
+                if (!grp.itens || !grp.itens.length) return;
+                html += '<div class="mapos-qs-group-title"><i class="bx ' + esc(grp.icone || 'bx-bolt-circle') + '"></i> ' + esc(grp.rotulo) + '</div>';
+                grp.itens.forEach(function(item) {
+                    html += '<a class="mapos-qs-item' + (first ? ' is-active' : '') + '" href="' + esc(item.url) + '">' +
                         '<div class="mapos-qs-item-main">' +
                         '<span class="mapos-qs-item-icon"><i class="bx ' + esc(item.icone || 'bx-right-arrow-alt') + '"></i></span>' +
                         '<div class="mapos-qs-item-text">' +
@@ -471,21 +618,35 @@ if ($this->permission->checkPermission($permissaoQs, 'cSistema')) {
                         '</div></div>' +
                         '<i class="bx bx-chevron-right" style="color:#94a3b8;"></i>' +
                         '</a>';
+                    first = false;
                 });
-            }
+            });
             $body.html(html);
-            activeIdx = ATALHOS.length ? 0 : -1;
+            activeIdx = first ? -1 : 0;
         }
 
-        function renderResultados(grupos, termo) {
-            if (!grupos || !grupos.length) {
+        function renderResultados(grupos, termo, keepFilter) {
+            lastGrupos = grupos || [];
+            lastTermo = termo || '';
+            if (!keepFilter) {
+                activeFilter = 'todos';
+            }
+            if (!lastGrupos.length) {
+                $filters.removeClass('is-visible').empty();
+                $count.text('');
                 $body.html('<div class="mapos-qs-empty">Nenhum resultado encontrado para <strong>' + esc(termo) + '</strong>.</div>');
                 activeIdx = -1;
                 return;
             }
+            renderFilterPills(lastGrupos);
+            var filtrados = activeFilter === 'todos'
+                ? lastGrupos
+                : lastGrupos.filter(function(g) { return g.chave === activeFilter; });
+
             var html = '';
             var first = true;
-            grupos.forEach(function(g) {
+            var totalVisiveis = 0;
+            filtrados.forEach(function(g) {
                 if (!g.itens || !g.itens.length) return;
                 html += '<div class="mapos-qs-group-title"><i class="bx ' + esc(g.icone || 'bx-folder') + '"></i> ' + esc(g.rotulo) + '</div>';
                 g.itens.forEach(function(it) {
@@ -501,16 +662,27 @@ if ($this->permission->checkPermission($permissaoQs, 'cSistema')) {
                         '<div class="mapos-qs-item-right">' + precoHtml + '<i class="bx bx-chevron-right" style="color:#94a3b8;"></i></div>' +
                         '</a>';
                     first = false;
+                    totalVisiveis++;
                 });
             });
             $body.html(html);
+            $count.text(totalVisiveis === 1 ? '1 resultado' : totalVisiveis + ' resultados');
             activeIdx = first ? -1 : 0;
         }
+
+        $filters.on('click', '.mapos-qs-filter-pill', function() {
+            var chave = $(this).attr('data-qs-filter') || 'todos';
+            activeFilter = chave;
+            renderResultados(lastGrupos, lastTermo, true);
+            $input.focus();
+        });
 
         function executarBusca(termo) {
             $fullLink.attr('href', termo ? (PESQUISA_URL + '?termo=' + encodeURIComponent(termo)) : PESQUISA_URL);
             var mySeq = ++reqSeq;
-            if (!termo || termo.length < 2) {
+            var limpo = termo.replace(/^#\s*/, '');
+            var isHashId = /^#\d+$/.test(termo);
+            if (!termo || (!isHashId && limpo.length < 2)) {
                 if (currentReq) {
                     currentReq.abort();
                     currentReq = null;
@@ -533,7 +705,7 @@ if ($this->permission->checkPermission($permissaoQs, 'cSistema')) {
                 success: function(res) {
                     currentReq = null;
                     if (mySeq !== reqSeq) return;
-                    renderResultados(res && res.grupos ? res.grupos : [], termo);
+                    renderResultados(res && res.grupos ? res.grupos : [], termo, false);
                 },
                 error: function(xhr, status) {
                     if (currentReq === xhr) currentReq = null;

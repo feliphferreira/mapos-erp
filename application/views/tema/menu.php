@@ -698,6 +698,25 @@ if ($sbTheme === 'darkorange') {
             <ul class="menu-links" style="position: relative;">
                 <?php if ($labsMenuSubmenus) :
                     $sbPerm = $this->session->userdata('permissao');
+                    $sbPodeVendedores = $this->permission->checkPermission($sbPerm, 'vVendedores')
+                        || $this->permission->checkPermission($sbPerm, 'rDesempenho')
+                        || $this->permission->checkPermission($sbPerm, 'cUsuario')
+                        || $this->permission->checkPermission($sbPerm, 'cSistema');
+                    $sbCadastrosItens = [
+                        ['url' => 'clientes', 'icon' => 'bx bx-user', 'title' => 'Clientes / Forn.', 'tip' => 'Clientes e Fornecedores', 'active' => isset($menuClientes), 'perm' => 'vCliente'],
+                    ];
+                    if ($sbPodeVendedores) {
+                        $sbCadastrosItens[] = [
+                            'url' => 'vendedores',
+                            'icon' => 'bx bx-user-check',
+                            'title' => 'Vendedores',
+                            'tip' => 'Vendedores',
+                            'active' => isset($menuVendedores) || strtolower((string) $this->uri->segment(1)) === 'vendedores',
+                            'perm' => null,
+                        ];
+                    }
+                    $sbCadastrosItens[] = ['url' => 'produtos', 'icon' => 'bx bx-package', 'title' => 'Produtos', 'tip' => 'Produtos', 'active' => isset($menuProdutos), 'perm' => 'vProduto'];
+                    $sbCadastrosItens[] = ['url' => 'pedido_compra', 'icon' => 'bx bx-notepad', 'title' => 'Pedido de Compra', 'tip' => 'Pedido de Compra', 'active' => isset($menuPedidoCompra), 'perm' => 'vPedidoCompra'];
                     $sbArvore = [
                         ['tipo' => 'link', 'url' => 'mapos', 'icon' => 'bx bx-home-alt', 'title' => 'Home', 'tip' => 'Início', 'active' => isset($menuPainel), 'perm' => null],
                         ['tipo' => 'link', 'url' => 'agenda', 'icon' => 'bx bx-calendar-event', 'title' => 'Agenda', 'tip' => 'Agenda', 'active' => isset($menuAgenda), 'perm' => 'vAgenda'],
@@ -708,11 +727,7 @@ if ($sbTheme === 'darkorange') {
                             'icon' => 'bx bx-collection',
                             'title' => 'Cadastros',
                             'tip' => 'Cadastros',
-                            'items' => [
-                                ['url' => 'clientes', 'icon' => 'bx bx-user', 'title' => 'Clientes / Forn.', 'tip' => 'Clientes e Fornecedores', 'active' => isset($menuClientes), 'perm' => 'vCliente'],
-                                ['url' => 'produtos', 'icon' => 'bx bx-package', 'title' => 'Produtos', 'tip' => 'Produtos', 'active' => isset($menuProdutos), 'perm' => 'vProduto'],
-                                ['url' => 'pedido_compra', 'icon' => 'bx bx-notepad', 'title' => 'Pedido de Compra', 'tip' => 'Pedido de Compra', 'active' => isset($menuPedidoCompra), 'perm' => 'vPedidoCompra'],
-                            ],
+                            'items' => $sbCadastrosItens,
                         ],
                         [
                             'tipo' => 'group',
@@ -846,6 +861,23 @@ if ($sbTheme === 'darkorange') {
                         <a class="tip-bottom" title="" href="<?= site_url('clientes') ?>"><i class='bx bx-user iconX'></i>
                             <span class="title">Cliente / Fornecedor</span>
                             <span class="title-tooltip">Clientes</span>
+                        </a>
+                    </li>
+                <?php } ?>
+
+                <?php
+                $permMenuVend = $this->session->userdata('permissao');
+                $podeMenuVend = $this->permission->checkPermission($permMenuVend, 'vVendedores')
+                    || $this->permission->checkPermission($permMenuVend, 'rDesempenho')
+                    || $this->permission->checkPermission($permMenuVend, 'cUsuario')
+                    || $this->permission->checkPermission($permMenuVend, 'cSistema');
+                if ($podeMenuVend) { ?>
+                    <li class="<?php if (isset($menuVendedores) || strtolower((string) $this->uri->segment(1)) === 'vendedores') {
+                        echo 'active';
+                    }; ?>">
+                        <a class="tip-bottom" title="" href="<?= site_url('vendedores') ?>"><i class='bx bx-user-check iconX'></i>
+                            <span class="title">Vendedores</span>
+                            <span class="title-tooltip">Vendedores</span>
                         </a>
                     </li>
                 <?php } ?>
