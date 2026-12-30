@@ -92,11 +92,30 @@
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        padding: 16px 18px;
-        border-radius: 10px;
-        background: rgba(148, 163, 184, 0.08);
-        border: 1px solid rgba(148, 163, 184, 0.28);
+        padding: 18px 20px;
+        border-radius: 12px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        color: #0f172a;
         box-sizing: border-box;
+    }
+    html.mapos-theme-dark .ota-card,
+    body.dark .ota-card {
+        background: #1c1d26;
+        border-color: #3a3d52;
+        color: #f1f5f9;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+    body.darkviolet .ota-card,
+    body.darkviolet .gh-card {
+        background: #291a57;
+        border-color: #4f3a96;
+    }
+    body.darkorange .ota-card,
+    body.darkorange .gh-card {
+        background: #142027;
+        border-color: #314957;
     }
     .ota-card-title {
         display: flex;
@@ -104,19 +123,110 @@
         gap: 8px;
         font-size: 15px;
         font-weight: 700;
-        margin: 0 0 8px 0;
+        margin: 0 0 6px 0;
+        color: inherit;
     }
     .ota-card-desc {
         font-size: 13px;
-        line-height: 1.48;
-        opacity: 0.9;
-        margin: 0 0 14px 0;
+        line-height: 1.45;
+        color: #475569;
+        margin: 0 0 16px 0;
+    }
+    html.mapos-theme-dark .ota-card-desc,
+    body.dark .ota-card-desc {
+        color: #a1a9bd;
     }
     .ota-card-actions {
         display: flex;
         flex-wrap: wrap;
         gap: 10px;
         align-items: center;
+    }
+    .gh-clean-meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        padding: 10px 12px;
+        margin-bottom: 14px;
+        border-radius: 8px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        font-size: 12px;
+        color: #475569;
+    }
+    html.mapos-theme-dark .gh-clean-meta-row,
+    body.dark .gh-clean-meta-row {
+        background: #252735;
+        border-color: #3a3d52;
+        color: #cbd5e1;
+    }
+    .gh-clean-meta-items {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 14px;
+    }
+    .gh-clean-check-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .gh-clean-check-btn:hover:not(:disabled) {
+        border-color: #0284c7;
+        background: #f8fafc;
+    }
+    html.mapos-theme-dark .gh-clean-check-btn,
+    body.dark .gh-clean-check-btn {
+        background: #252735;
+        border-color: #3a3d52;
+        color: #f1f5f9;
+    }
+    html.mapos-theme-dark .gh-clean-check-btn:hover:not(:disabled),
+    body.dark .gh-clean-check-btn:hover:not(:disabled) {
+        border-color: #38bdf8;
+        background: #2e3042;
+    }
+    #btnAbrirModalGithub:disabled {
+        display: none !important;
+    }
+    .gh-info-box {
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: #334155;
+        margin-bottom: 14px;
+    }
+    html.mapos-theme-dark .gh-info-box,
+    body.dark .gh-info-box {
+        background: #252735;
+        border-color: #3a3d52;
+        color: #e2e8f0;
+    }
+    .gh-info-box.is-err {
+        border-color: #fca5a5;
+        background: #fef2f2;
+        color: #991b1b;
+    }
+    html.mapos-theme-dark .gh-info-box.is-err,
+    body.dark .gh-info-box.is-err {
+        border-color: rgba(239, 68, 68, 0.45);
+        background: rgba(127, 29, 29, 0.25);
+        color: #fca5a5;
     }
     .ota-panel .button,
     .ota-modal .button {
@@ -3689,46 +3799,19 @@
                     ?>
                     <div id="menu4" class="tab-pane fade">
                         <div class="ota-panel">
-                            <div class="ota-meta-bar">
-                                <div class="ota-meta-item">
-                                    <i class="bx bx-git-branch"></i>
-                                    <span>Versão atual:</span>
-                                    <span id="otaCurrentVersionBadge" class="ota-badge ota-version-egg" title="Versão instalada">v<?= $ghCurVer ?></span>
-                                </div>
-                                <div class="ota-meta-item" id="ghActiveChannelWrap"<?= $ghChannel === 'stable' ? ' style="display:none;"' : '' ?>>
-                                    <span>Canal:</span>
-                                    <span id="ghActiveChannelBadge" class="ota-badge<?= $ghChannel === 'beta' ? ' ota-badge-beta' : ($ghChannel === 'canary' ? ' ota-badge-canary' : '') ?>"><?= htmlspecialchars($ghChannelLabel, ENT_QUOTES, 'UTF-8') ?></span>
-                                </div>
-                                <div class="ota-meta-item">
-                                    <i class="bx bx-time-five"></i>
-                                    <span id="ghCheckedAtLabel">Verificado: <?= htmlspecialchars((string) ($ghSt['checked_at_label'] ?? 'Nunca verificado'), ENT_QUOTES, 'UTF-8') ?></span>
-                                </div>
-                                <?php if (empty($ota_zip_supported)) : ?>
-                                    <div class="ota-meta-item">
-                                        <span class="ota-badge ota-badge-err">Extensão ZIP indisponível no PHP</span>
-                                    </div>
-                                <?php endif; ?>
-                                <div class="ota-meta-item ota-meta-spacer">
-                                    <button type="button" id="btnGhCheckNow" class="ota-meta-btn">
-                                        <i class="bx bx-refresh"></i>
-                                        <span>Verificar agora</span>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Card Atualização Online via GitHub -->
+                            <!-- Card Principal: Atualizações do Sistema (Clean) -->
                             <div class="gh-card<?= $ghHasUpd ? ' has-update' : '' ?>" id="ghUpdateCard">
                                 <div class="gh-card-top">
                                     <div class="gh-card-title-group">
                                         <h5 class="gh-card-title">
-                                            <i class="bx bxl-github" style="font-size:20px;"></i>
-                                            <span>Atualização Online via GitHub</span>
+                                            <i class="bx bx-sync" style="font-size:20px; color:#0284c7;"></i>
+                                            <span>Atualizações do Sistema</span>
+                                            <span id="otaCurrentVersionBadge" class="ota-badge ota-version-egg" title="Versão instalada">v<?= $ghCurVer ?></span>
+                                            <span id="ghActiveChannelWrap"<?= $ghChannel === 'stable' ? ' style="display:none;"' : '' ?>>
+                                                <span id="ghActiveChannelBadge" class="ota-badge<?= $ghChannel === 'beta' ? ' ota-badge-beta' : ($ghChannel === 'canary' ? ' ota-badge-canary' : '') ?>"><?= htmlspecialchars($ghChannelLabel, ENT_QUOTES, 'UTF-8') ?></span>
+                                            </span>
                                             <span id="ghRelChannelBadge" class="ota-badge<?= $ghRelChannel === 'beta' ? ' ota-badge-beta' : ($ghRelChannel === 'canary' ? ' ota-badge-canary' : '') ?>"<?= ($ghHasUpd && $ghRelChannel !== 'stable') ? '' : ' style="display:none;"' ?>><?= htmlspecialchars($ghRelChannelLabel, ENT_QUOTES, 'UTF-8') ?></span>
                                         </h5>
-                                        <div class="gh-card-sub">
-                                            Repositório: <strong id="ghRepoSlugLabel"><?= htmlspecialchars((string) ($ghCfg['repo_slug'] ?? 'feliphferreira/mapos-erp'), ENT_QUOTES, 'UTF-8') ?></strong>
-                                            • Branch: <strong id="ghBranchLabel"><?= htmlspecialchars((string) ($ghCfg['github_branch'] ?? 'main'), ENT_QUOTES, 'UTF-8') ?></strong>
-                                        </div>
                                     </div>
                                     <span id="ghStatusPill" class="gh-status-pill<?= $ghHasUpd ? ' is-update' : (! empty($ghSt['error']) ? ' is-err' : (! empty($ghSt['checked_at']) ? ' is-ok' : '')) ?>">
                                         <?php if ($ghHasUpd) : ?>
@@ -3743,15 +3826,21 @@
                                     </span>
                                 </div>
 
+                                <?php if (empty($ota_zip_supported)) : ?>
+                                    <div style="margin-bottom:12px;">
+                                        <span class="ota-badge ota-badge-err">Extensão ZIP indisponível no PHP</span>
+                                    </div>
+                                <?php endif; ?>
+
                                 <div id="ghInfoBox" class="gh-info-box<?= ! empty($ghSt['error']) ? ' is-err' : '' ?>">
                                     <?php if ($ghHasUpd) : ?>
                                         <div>
                                             <strong>Nova versão encontrada:</strong> <?= htmlspecialchars((string) ($ghSt['latest_tag'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
                                             <?php if (! empty($ghSt['published_label'])) : ?>
-                                                • Publicada em <?= htmlspecialchars((string) $ghSt['published_label'], ENT_QUOTES, 'UTF-8') ?>
+                                                • <?= htmlspecialchars((string) $ghSt['published_label'], ENT_QUOTES, 'UTF-8') ?>
                                             <?php endif; ?>
                                             <?php if (! empty($ghSt['asset_size_label'])) : ?>
-                                                • Pacote: <?= htmlspecialchars((string) $ghSt['asset_size_label'], ENT_QUOTES, 'UTF-8') ?>
+                                                • <?= htmlspecialchars((string) $ghSt['asset_size_label'], ENT_QUOTES, 'UTF-8') ?>
                                             <?php endif; ?>
                                         </div>
                                         <?php if (! empty($ghSt['notes'])) : ?>
@@ -3763,13 +3852,13 @@
                                         <span id="ghInfoMessage"><?= htmlspecialchars((string) $ghSt['error'], ENT_QUOTES, 'UTF-8') ?></span>
                                         <pre class="gh-notes-pre" id="ghNotesPre" style="display:none;"></pre>
                                     <?php elseif (! empty($ghSt['no_releases'])) : ?>
-                                        <span id="ghInfoMessage">Nenhuma release publicada ainda neste repositório para o canal selecionado.</span>
+                                        <span id="ghInfoMessage">Nenhuma atualização publicada ainda.</span>
                                         <pre class="gh-notes-pre" id="ghNotesPre" style="display:none;"></pre>
                                     <?php elseif (! empty($ghSt['checked_at'])) : ?>
-                                        <span id="ghInfoMessage">Você está na versão mais recente disponível no canal <?= htmlspecialchars($ghChannelLabel, ENT_QUOTES, 'UTF-8') ?>.</span>
+                                        <span id="ghInfoMessage">Você está na versão mais recente.</span>
                                         <pre class="gh-notes-pre" id="ghNotesPre" style="display:none;"></pre>
                                     <?php else : ?>
-                                        <span id="ghInfoMessage">Clique em <strong>Verificar agora</strong> para consultar novas versões publicadas no GitHub.</span>
+                                        <span id="ghInfoMessage">Clique em <strong>Verificar</strong> para buscar novas versões.</span>
                                         <pre class="gh-notes-pre" id="ghNotesPre" style="display:none;"></pre>
                                     <?php endif; ?>
                                 </div>
@@ -3780,46 +3869,37 @@
                                         id="btnAbrirModalGithub"
                                         class="button btn btn-primary"
                                         <?= ($ghHasUpd && ! empty($ota_zip_supported)) ? '' : 'disabled' ?>
-                                        title="<?= empty($ota_zip_supported) ? 'Extensão PHP ZipArchive indisponível' : ($ghHasUpd ? 'Baixar e aplicar a nova versão do GitHub' : 'Nenhuma nova atualização disponível') ?>">
+                                        title="<?= empty($ota_zip_supported) ? 'Extensão PHP ZipArchive indisponível' : ($ghHasUpd ? 'Baixar e aplicar a nova versão' : 'Nenhuma nova atualização disponível') ?>">
                                         <span class="button__icon"><i class="bx bx-cloud-download"></i></span>
-                                        <span class="button__text2">Atualizar via GitHub</span>
+                                        <span class="button__text2">Atualizar agora</span>
                                     </button>
-                                    <button type="button" id="btnToggleGhConfig" class="button btn btn-inverse">
-                                        <span class="button__icon"><i class="bx bx-cog"></i></span>
-                                        <span class="button__text2">Configurar repositório</span>
+                                    <button type="button" id="btnGhCheckNow" class="gh-clean-check-btn">
+                                        <i class="bx bx-refresh"></i>
+                                        <span>Verificar</span>
                                     </button>
-                                    <button type="button" id="btnAbrirHistoricoGh" class="button btn btn-info">
+                                    <button type="button" id="btnAbrirHistoricoGh" class="button btn btn-inverse">
                                         <span class="button__icon"><i class="bx bx-history"></i></span>
-                                        <span class="button__text2">Histórico de versões</span>
+                                        <span class="button__text2">Histórico</span>
                                     </button>
-                                    <a id="ghReleaseLink" class="gh-release-link" href="<?= htmlspecialchars((string) ($ghSt['html_url'] ?? (($ghCfg['repo_url'] ?? 'https://github.com/feliphferreira/mapos-erp') . '/releases')), ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener">
-                                        <i class="bx bx-link-external"></i>
-                                        <span>Ver no GitHub</span>
-                                    </a>
+                                    <button type="button" id="btnToggleGhConfig" class="gh-clean-check-btn">
+                                        <i class="bx bx-slider-alt"></i>
+                                        <span>Avançado</span>
+                                    </button>
                                 </div>
 
-                                <?php $ghBackupsList = is_array($github_backups ?? null) ? $github_backups : []; ?>
-                                <?php if (! empty($ghBackupsList)) : ?>
-                                    <details class="gh-backups-details">
-                                        <summary><i class="bx bx-shield-alt-2"></i> Backups pré-atualização salvos: <?= count($ghBackupsList) ?></summary>
-                                        <ul class="gh-backups-list">
-                                            <?php foreach ($ghBackupsList as $ghBkp) : ?>
-                                                <li class="gh-backups-item">
-                                                    <span class="gh-backups-name"><?= htmlspecialchars((string) ($ghBkp['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
-                                                    <span class="gh-backups-meta">
-                                                        <span><?= htmlspecialchars((string) ($ghBkp['date_label'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
-                                                        <strong><?= htmlspecialchars((string) ($ghBkp['size_label'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong>
-                                                        <a class="btn btn-mini btn-inverse" href="<?= site_url('mapos/baixarBackupGithub/' . rawurlencode((string) ($ghBkp['name'] ?? ''))) ?>">
-                                                            <i class="bx bx-download"></i> Baixar
-                                                        </a>
-                                                    </span>
-                                                </li>
-                                            <?php endforeach; ?>
-                                        </ul>
-                                    </details>
-                                <?php endif; ?>
-
                                 <div id="ghConfigDrawer" class="gh-drawer">
+                                    <div class="gh-clean-meta-row">
+                                        <div class="gh-clean-meta-items">
+                                            <span><i class="bx bxl-github"></i> <strong id="ghRepoSlugLabel"><?= htmlspecialchars((string) ($ghCfg['repo_slug'] ?? 'feliphferreira/mapos-erp'), ENT_QUOTES, 'UTF-8') ?></strong></span>
+                                            <span>Branch: <strong id="ghBranchLabel"><?= htmlspecialchars((string) ($ghCfg['github_branch'] ?? 'main'), ENT_QUOTES, 'UTF-8') ?></strong></span>
+                                            <span id="ghCheckedAtLabel">Verificado: <?= htmlspecialchars((string) ($ghSt['checked_at_label'] ?? 'Nunca verificado'), ENT_QUOTES, 'UTF-8') ?></span>
+                                        </div>
+                                        <a id="ghReleaseLink" class="gh-release-link" href="<?= htmlspecialchars((string) ($ghSt['html_url'] ?? (($ghCfg['repo_url'] ?? 'https://github.com/feliphferreira/mapos-erp') . '/releases')), ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener">
+                                            <i class="bx bx-link-external"></i>
+                                            <span>Ver no GitHub</span>
+                                        </a>
+                                    </div>
+
                                     <div class="gh-form-grid">
                                         <div class="gh-field">
                                             <label for="gh_input_user">Usuário GitHub</label>
@@ -3860,20 +3940,41 @@
                                             <label class="gh-channel-card<?= $ghChannel === 'stable' ? ' is-selected' : '' ?>" data-ch="stable">
                                                 <input type="radio" name="gh_channel_opt" value="stable" <?= $ghChannel === 'stable' ? 'checked' : '' ?>>
                                                 <span class="gh-channel-name"><i class="bx bx-shield-alt-2"></i> Estável</span>
-                                                <span class="gh-channel-desc">Somente versões oficiais validadas para produção.</span>
+                                                <span class="gh-channel-desc">Versões oficiais validadas.</span>
                                             </label>
                                             <label class="gh-channel-card is-beta<?= $ghChannel === 'beta' ? ' is-selected' : '' ?>" data-ch="beta">
                                                 <input type="radio" name="gh_channel_opt" value="beta" <?= $ghChannel === 'beta' ? 'checked' : '' ?>>
                                                 <span class="gh-channel-name"><i class="bx bx-flask"></i> Beta</span>
-                                                <span class="gh-channel-desc">Recebe versões beta e release candidate antes do lançamento.</span>
+                                                <span class="gh-channel-desc">Versões de pré-lançamento.</span>
                                             </label>
                                             <label class="gh-channel-card is-canary<?= $ghChannel === 'canary' ? ' is-selected' : '' ?>" data-ch="canary">
                                                 <input type="radio" name="gh_channel_opt" value="canary" <?= $ghChannel === 'canary' ? 'checked' : '' ?>>
                                                 <span class="gh-channel-name"><i class="bx bx-rocket"></i> Canary</span>
-                                                <span class="gh-channel-desc">Recebe todas as versões experimentais e alpha antecipadas.</span>
+                                                <span class="gh-channel-desc">Versões experimentais.</span>
                                             </label>
                                         </div>
                                     </div>
+
+                                    <?php $ghBackupsList = is_array($github_backups ?? null) ? $github_backups : []; ?>
+                                    <?php if (! empty($ghBackupsList)) : ?>
+                                        <details class="gh-backups-details" style="margin-bottom:12px;">
+                                            <summary><i class="bx bx-shield-alt-2"></i> Backups pré-atualização salvos: <?= count($ghBackupsList) ?></summary>
+                                            <ul class="gh-backups-list">
+                                                <?php foreach ($ghBackupsList as $ghBkp) : ?>
+                                                    <li class="gh-backups-item">
+                                                        <span class="gh-backups-name"><?= htmlspecialchars((string) ($ghBkp['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+                                                        <span class="gh-backups-meta">
+                                                            <span><?= htmlspecialchars((string) ($ghBkp['date_label'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+                                                            <strong><?= htmlspecialchars((string) ($ghBkp['size_label'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong>
+                                                            <a class="btn btn-mini btn-inverse" href="<?= site_url('mapos/baixarBackupGithub/' . rawurlencode((string) ($ghBkp['name'] ?? ''))) ?>">
+                                                                <i class="bx bx-download"></i> Baixar
+                                                            </a>
+                                                        </span>
+                                                    </li>
+                                                <?php endforeach; ?>
+                                            </ul>
+                                        </details>
+                                    <?php endif; ?>
 
                                     <div class="gh-actions-row">
                                         <button type="button" id="btnGhSaveConfig" class="button btn btn-success">
@@ -3971,10 +4072,10 @@
                                     <div>
                                         <h5 class="ota-card-title">
                                             <i class="bx bx-package"></i>
-                                            <span>Atualização do Sistema</span>
+                                            <span>Pacote ZIP</span>
                                         </h5>
                                         <p class="ota-card-desc">
-                                            Envie um arquivo <span class="ota-code-inline">.zip</span> com a pasta <span class="ota-code-inline">htdocs/</span>. Apenas os arquivos do pacote serão gravados/sobrescritos.
+                                            Instale uma atualização manualmente usando um arquivo <span class="ota-code-inline">.zip</span>.
                                         </p>
                                     </div>
                                     <div class="ota-card-actions">
@@ -3982,10 +4083,10 @@
                                             href="#modal-atualizar-zip"
                                             data-toggle="modal"
                                             type="button"
-                                            class="button btn btn-primary"
+                                            class="button btn btn-inverse"
                                             <?= empty($ota_zip_supported) ? 'disabled title="Extensão PHP ZipArchive indisponível"' : '' ?>>
                                             <span class="button__icon"><i class="bx bx-upload"></i></span>
-                                            <span class="button__text2">Atualizar via ZIP</span>
+                                            <span class="button__text2">Enviar ZIP</span>
                                         </button>
                                     </div>
                                 </div>
@@ -3997,7 +4098,7 @@
                                             <span>Banco de Dados</span>
                                         </h5>
                                         <p class="ota-card-desc">
-                                            Faça um backup ou aplique atualizações pendentes no banco de dados.
+                                            Faça backup ou atualize a estrutura do banco de dados.
                                         </p>
                                     </div>
                                     <div class="ota-card-actions">
@@ -5020,7 +5121,7 @@
                 $info.html('<span id="ghInfoMessage">Nenhuma release publicada ainda neste repositório para o canal selecionado.</span><pre class="gh-notes-pre" id="ghNotesPre" style="display:none;"></pre>');
             } else {
                 $pill.addClass('is-ok').html('<i class="bx bx-check-circle"></i> Sistema atualizado');
-                $info.html('<span id="ghInfoMessage">Você está na versão mais recente disponível no canal ' + ghEscapeHtml(ghChannelLabel(ch)) + '.</span><pre class="gh-notes-pre" id="ghNotesPre" style="display:none;"></pre>');
+                $info.html('<span id="ghInfoMessage">' + (ch === 'stable' ? 'Você está na versão mais recente.' : 'Você está na versão mais recente do canal ' + ghEscapeHtml(ghChannelLabel(ch)) + '.') + '</span><pre class="gh-notes-pre" id="ghNotesPre" style="display:none;"></pre>');
             }
 
             if (st.html_url) {

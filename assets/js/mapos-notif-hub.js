@@ -18,6 +18,7 @@
     var acaoEndpoint = hub.getAttribute('data-acao-endpoint') || '';
     var restoreEndpoint = hub.getAttribute('data-restore-endpoint') || '';
     var cobrancaEndpoint = hub.getAttribute('data-cobranca-endpoint') || '';
+    var agendaConcluirEndpoint = hub.getAttribute('data-agenda-concluir-endpoint') || '';
     if (!endpoint) {
         return;
     }
@@ -55,6 +56,7 @@
     var cardFooter = document.getElementById('maposNotifCardFooter');
     var prevBtn = document.getElementById('maposNotifPrevBtn');
     var nextBtn = document.getElementById('maposNotifNextBtn');
+    var completeBtn = document.getElementById('maposNotifCompleteBtn');
     var snooze2hBtn = document.getElementById('maposNotifSnooze2hBtn');
     var seenTodayBtn = document.getElementById('maposNotifSeenTodayBtn');
     var closeCardBtn = document.getElementById('maposNotifCloseCardBtn');
@@ -417,6 +419,11 @@
         if (nextBtn) {
             nextBtn.disabled = (idx >= mod.itens.length - 1);
         }
+        if (completeBtn && seenTodayBtn) {
+            var podeConcluirAgenda = Boolean(item.agenda_concluir && agendaConcluirEndpoint);
+            completeBtn.hidden = !podeConcluirAgenda;
+            seenTodayBtn.hidden = podeConcluirAgenda;
+        }
         renderDots(mod.itens.length, idx);
 
         if (cardFooter) {
@@ -641,6 +648,66 @@
         renderCard(true);
     }
 
+    function removeCurrentItemFromState(mod, idx, item) {
+        mod.itens.splice(idx, 1);
+        mod.total = mod.itens.length;
+        if (item.urgente) {
+            mod.urgentes = Math.max(0, (mod.urgentes || 0) - 1);
+            state.urgentes = Math.max(0, state.urgentes - 1);
+        }
+        state.total = Math.max(0, state.total - 1);
+        if (fabBadge) {
+            fabBadge.textContent = state.total > 99 ? '99+' : String(state.total);
+        }
+        if (mod.itens.length === 0) {
+            state.modulos = state.modulos.filter(function (m) { return m.id !== mod.id; });
+            state.activeModuleId = null;
+        } else if (idx >= mod.itens.length) {
+            state.pageByModule[mod.id] = mod.itens.length - 1;
+        }
+        renderBubbles();
+        if (state.activeModuleId) {
+            renderCard(true);
+        } else {
+            updateHubClasses();
+        }
+    }
+
+    function handleCompleteAgendaItem() {
+        var mod = getActiveModule();
+        if (!mod || !mod.itens || !mod.itens.length || !agendaConcluirEndpoint) {
+            return;
+        }
+        var idx = state.pageByModule[mod.id] || 0;
+        var item = mod.itens[idx];
+        if (!item || !item.agenda_concluir) {
+            return;
+        }
+        if (completeBtn) {
+            completeBtn.disabled = true;
+        }
+        ajaxPost(agendaConcluirEndpoint, {
+            tipo_item: item.agenda_concluir.tipo_item || 'fluxo_evento',
+            id: item.agenda_concluir.id,
+            data_original: item.agenda_concluir.data_original || ''
+        }, function (res) {
+            if (completeBtn) {
+                completeBtn.disabled = false;
+            }
+            if (!res || !res.success) {
+                showToast((res && res.message) || 'Não foi possível concluir o compromisso.', 'error');
+                return;
+            }
+            removeCurrentItemFromState(mod, idx, item);
+            showToast('Compromisso marcado como concluído.', 'success');
+        }, function () {
+            if (completeBtn) {
+                completeBtn.disabled = false;
+            }
+            showToast('Erro ao comunicar com o servidor.', 'error');
+        });
+    }
+
     function handleItemAction(acao) {
         var mod = getActiveModule();
         if (!mod || !mod.itens || !mod.itens.length) {
@@ -660,32 +727,8 @@
                 showToast('Não foi possível atualizar a notificação.', 'error');
                 return;
             }
-            mod.itens.splice(idx, 1);
-            mod.total = mod.itens.length;
-            if (item.urgente) {
-                mod.urgentes = Math.max(0, (mod.urgentes || 0) - 1);
-                state.urgentes = Math.max(0, state.urgentes - 1);
-            }
-            state.total = Math.max(0, state.total - 1);
             state.ocultasCount = typeof res.ocultas_count === 'number' ? res.ocultas_count : (state.ocultasCount + 1);
-
-            if (fabBadge) {
-                fabBadge.textContent = state.total > 99 ? '99+' : String(state.total);
-            }
-
-            if (mod.itens.length === 0) {
-                state.modulos = state.modulos.filter(function (m) { return m.id !== mod.id; });
-                state.activeModuleId = null;
-            } else if (idx >= mod.itens.length) {
-                state.pageByModule[mod.id] = mod.itens.length - 1;
-            }
-
-            renderBubbles();
-            if (state.activeModuleId) {
-                renderCard(true);
-            } else {
-                updateHubClasses();
-            }
+            removeCurrentItemFromState(mod, idx, item);
             showToast(acao === 'adiar_2h' ? 'Ocorrência adiada por 2 horas.' : 'Ocorrência marcada como vista hoje.', 'success');
         }, function () {
             showToast('Erro ao comunicar com o servidor.', 'error');
@@ -923,6 +966,12 @@
             } else {
                 updateDesktopHint();
             }
+        });
+    }
+    if (completeBtn) {
+        completeBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            handleCompleteAgendaItem();
         });
     }
     if (snooze2hBtn) {

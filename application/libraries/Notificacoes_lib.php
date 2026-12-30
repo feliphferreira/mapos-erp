@@ -325,12 +325,12 @@ class Notificacoes_lib
         $ocultasNoResultado = 0;
 
         $definicoes = [
-            ['id' => 'agenda', 'perm' => 'vAgenda', 'titulo' => 'Agenda', 'icone' => 'bx-calendar-event', 'cor' => '#6366f1', 'metodo' => 'coletarAgenda'],
-            ['id' => 'pos_servico', 'perm' => 'vPosServico', 'titulo' => 'Pós-Serviço', 'icone' => 'bx-heart-circle', 'cor' => '#10b981', 'metodo' => 'coletarPosServico'],
-            ['id' => 'financeiro', 'perm' => 'vLancamento', 'titulo' => 'Financeiro', 'icone' => 'bx-wallet', 'cor' => '#f59e0b', 'metodo' => 'coletarFinanceiro'],
-            ['id' => 'os', 'perm' => 'vOs', 'titulo' => 'Ordens de Serviço', 'icone' => 'bx-wrench', 'cor' => '#3b82f6', 'metodo' => 'coletarOs'],
-            ['id' => 'estoque', 'perm' => 'vProduto', 'titulo' => 'Estoque Crítico', 'icone' => 'bx-package', 'cor' => '#ea580c', 'metodo' => 'coletarEstoque'],
-            ['id' => 'pedido_compra', 'perm' => 'vPedidoCompra', 'titulo' => 'Pedidos de Clientes', 'icone' => 'bx-notepad', 'cor' => '#8b5cf6', 'metodo' => 'coletarPedidosCompra'],
+            ['id' => 'agenda', 'perm' => 'vAgenda', 'titulo' => 'Agenda', 'icone' => 'bx-calendar-event', 'cor' => '#0284c7', 'metodo' => 'coletarAgenda'],
+            ['id' => 'pos_servico', 'perm' => 'vPosServico', 'titulo' => 'Pós-Serviço', 'icone' => 'bx-heart-circle', 'cor' => '#15803d', 'metodo' => 'coletarPosServico'],
+            ['id' => 'financeiro', 'perm' => 'vLancamento', 'titulo' => 'Financeiro', 'icone' => 'bx-wallet', 'cor' => '#b45309', 'metodo' => 'coletarFinanceiro'],
+            ['id' => 'os', 'perm' => 'vOs', 'titulo' => 'Ordens de Serviço', 'icone' => 'bx-wrench', 'cor' => '#334155', 'metodo' => 'coletarOs'],
+            ['id' => 'estoque', 'perm' => 'vProduto', 'titulo' => 'Estoque Crítico', 'icone' => 'bx-package', 'cor' => '#c2410c', 'metodo' => 'coletarEstoque'],
+            ['id' => 'pedido_compra', 'perm' => 'vPedidoCompra', 'titulo' => 'Pedidos de Clientes', 'icone' => 'bx-notepad', 'cor' => '#4338ca', 'metodo' => 'coletarPedidosCompra'],
         ];
 
         foreach ($definicoes as $def) {
@@ -487,6 +487,7 @@ class Notificacoes_lib
         }
 
         $temPermOs = $this->temPermissao('vOs');
+        $podeEditarAgenda = $this->temPermissao('eOs') || $this->temPermissao('aOs');
         $filtrados = [];
 
         foreach ($brutos as $ev) {
@@ -503,14 +504,25 @@ class Notificacoes_lib
                 continue;
             }
 
+            $fluxoOrigem = (string) ($props['fluxo_origem'] ?? '');
+            $fluxoNome = $this->limparTexto($props['fluxo_nome'] ?? '', 40);
+            $permiteConcluir = ! isset($props['permite_concluir']) || (bool) $props['permite_concluir'];
+            $isOnibusOuTransporte = (bool) preg_match('/\b(onibus|ônibus|transporte|rota|viagem|van)\b/iu', $fluxoNome);
+            $isAgendaGeral = ($fluxoOrigem === 'sistema_os' || mb_stripos($fluxoNome, 'geral') !== false) && ! $isOnibusOuTransporte;
+
+            // Agenda de ônibus / fluxos auxiliares não ficam marcados como atrasados
+            if (! $isAgendaGeral && $dataIni < $hoje) {
+                continue;
+            }
+
             $titulo = $this->limparTexto($props['titulo'] ?? ($ev['title'] ?? 'Compromisso'), 80);
-            $fluxoNome = $this->limparTexto($props['fluxo_nome'] ?? '', 36);
             $local = $this->limparTexto($props['local_ou_veiculo'] ?? ($props['os_cliente'] ?? ''), 52);
             $horaIni = trim((string) ($props['hora_inicio'] ?? ''));
             $diaInteiro = ! empty($props['dia_inteiro']) || ! empty($props['sem_horario']);
             $osId = ! empty($props['os_id']) ? (int) $props['os_id'] : 0;
+            $eventoId = ! empty($props['evento_id']) ? (int) $props['evento_id'] : 0;
 
-            $urgente = ($dataIni < $hoje);
+            $urgente = $isAgendaGeral && ($dataIni < $hoje);
             if ($urgente) {
                 $dias = (int) round((strtotime($hoje) - strtotime($dataIni)) / 86400);
                 $badge = $dias === 1 ? 'Atrasado 1 dia' : "Atrasado {$dias} dias";
@@ -544,7 +556,7 @@ class Notificacoes_lib
                 'tipo' => 'primary',
             ];
 
-            $filtrados[] = [
+            $itemAgenda = [
                 'id' => (string) ($ev['id'] ?? ('ag_' . md5($titulo . $dataIni))),
                 'titulo' => $titulo,
                 'subtitulo' => implode(' • ', $subtituloParts),
@@ -555,6 +567,16 @@ class Notificacoes_lib
                 'sort_key' => ($urgente ? '0_' : '1_') . $dataIni . '_' . ($horaIni ?: '23:59'),
                 'acoes' => $acoes,
             ];
+
+            if ($podeEditarAgenda && $permiteConcluir && $eventoId > 0) {
+                $itemAgenda['agenda_concluir'] = [
+                    'tipo_item' => 'fluxo_evento',
+                    'id' => $eventoId,
+                    'data_original' => (string) ($props['data_original'] ?? $dataIni),
+                ];
+            }
+
+            $filtrados[] = $itemAgenda;
         }
 
         if (empty($filtrados)) {
@@ -574,7 +596,7 @@ class Notificacoes_lib
             'id' => 'agenda',
             'titulo' => 'Agenda',
             'icone' => 'bx-calendar-event',
-            'cor' => '#6366f1',
+            'cor' => '#0284c7',
             'url_painel' => site_url('agenda'),
             'itens' => $filtrados,
         ];
@@ -759,7 +781,7 @@ class Notificacoes_lib
             'id' => 'pos_servico',
             'titulo' => 'Pós-Serviço',
             'icone' => 'bx-heart-circle',
-            'cor' => '#10b981',
+            'cor' => '#15803d',
             'url_painel' => site_url('pos_servico'),
             'itens' => $finais,
         ];
@@ -947,7 +969,7 @@ class Notificacoes_lib
             'id' => 'financeiro',
             'titulo' => 'Financeiro',
             'icone' => 'bx-wallet',
-            'cor' => '#f59e0b',
+            'cor' => '#b45309',
             'url_painel' => site_url('financeiro/lancamentos'),
             'itens' => $itens,
         ];
@@ -1030,7 +1052,7 @@ class Notificacoes_lib
             'id' => 'os',
             'titulo' => 'Ordens de Serviço',
             'icone' => 'bx-wrench',
-            'cor' => '#3b82f6',
+            'cor' => '#334155',
             'url_painel' => site_url('os'),
             'itens' => $itens,
         ];
@@ -1106,7 +1128,7 @@ class Notificacoes_lib
             'id' => 'estoque',
             'titulo' => 'Estoque Crítico',
             'icone' => 'bx-package',
-            'cor' => '#ea580c',
+            'cor' => '#c2410c',
             'url_painel' => site_url('produtos'),
             'itens' => $itens,
         ];
@@ -1156,7 +1178,7 @@ class Notificacoes_lib
             'id' => 'pedido_compra',
             'titulo' => 'Pedidos de Clientes',
             'icone' => 'bx-notepad',
-            'cor' => '#8b5cf6',
+            'cor' => '#4338ca',
             'url_painel' => site_url('pedido_compra?tab=pedidos'),
             'itens' => $itens,
         ];

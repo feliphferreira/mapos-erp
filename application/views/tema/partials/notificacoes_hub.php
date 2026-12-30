@@ -6,6 +6,7 @@
      data-acao-endpoint="<?= site_url('mapos/acaoNotificacao') ?>"
      data-restore-endpoint="<?= site_url('mapos/restaurarNotificacoes') ?>"
      data-cobranca-endpoint="<?= site_url('mapos/registrarCobrancaNotif') ?>"
+     data-agenda-concluir-endpoint="<?= site_url('agenda/concluir_item') ?>"
      hidden>
     <div id="maposNotifBackdrop" class="mapos-notif-backdrop"></div>
 
@@ -46,6 +47,10 @@
                 </div>
 
                 <div class="mapos-notif-snooze-row">
+                    <button type="button" id="maposNotifCompleteBtn" class="mapos-notif-snooze-btn mapos-notif-snooze-btn--complete" title="Marcar como concluído" hidden>
+                        <i class="bx bx-check-circle"></i>
+                        <span>Concluir</span>
+                    </button>
                     <button type="button" id="maposNotifSnooze2hBtn" class="mapos-notif-snooze-btn" title="Adiar por 2 horas">
                         <i class="bx bx-time-five"></i>
                         <span>Adiar 2h</span>
