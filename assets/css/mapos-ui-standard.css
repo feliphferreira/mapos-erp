@@ -1,0 +1,940 @@
+/* Padrao global Map-OS: botoes .button.btn, alinhamento de icone, modais e simetria responsiva */
+
+input[type="search"] {
+    box-sizing: border-box !important;
+}
+
+.button.btn:not(.af-icon-only) {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    padding: 0 !important;
+    min-width: 0;
+    border-radius: 8px;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    vertical-align: middle;
+}
+
+.button.btn .button__icon {
+    flex: 0 0 auto !important;
+    height: 100% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 10px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+}
+
+.button.btn:not(.af-icon-only) .button__text,
+.button.btn:not(.af-icon-only) .button__text2 {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 12px !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    line-height: 1.15 !important;
+    box-sizing: border-box !important;
+}
+
+/* Remove pseudo-elementos clearfix do Bootstrap 2 em rodapes de modais modernos */
+.ml-modal .modal-footer::before,
+.ml-modal .modal-footer::after,
+.ota-modal .modal-footer::before,
+.ota-modal .modal-footer::after,
+.af-modal .modal-footer::before,
+.af-modal .modal-footer::after,
+.modal-footer.mapos-grid-footer::before,
+.modal-footer.mapos-grid-footer::after {
+    display: none !important;
+    content: none !important;
+}
+
+/* Preserva botoes compactos somente-icone nos cabecalhos em telas estreitas */
+@media (max-width: 768px) {
+    .widget-title .buttons > .btn.button,
+    .widget-title .buttons .button-container > .btn.button,
+    .checklist-tab-actions > .btn.button {
+        justify-content: center !important;
+    }
+
+    .widget-title .buttons > .btn.button .button__icon,
+    .widget-title .buttons .button-container > .btn.button .button__icon,
+    .checklist-tab-actions > .btn.button .button__icon {
+        width: 100% !important;
+        padding: 0 !important;
+    }
+}
+
+@media (max-width: 680px) {
+    .form-actions > [class*="span"],
+    .form-actions > [class*="span"] > [class*="span"] {
+        float: none !important;
+        width: 100% !important;
+        margin-left: 0 !important;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        box-sizing: border-box;
+    }
+
+    .form-actions .button.btn {
+        max-width: 100% !important;
+        margin: 0 !important;
+    }
+}
+
+@media (max-width: 520px) {
+    .modal-footer:has(> .button.btn)::before,
+    .modal-footer:has(> .button.btn)::after {
+        display: none !important;
+        content: none !important;
+    }
+}
+
+@media (max-width: 480px) {
+    /* Anula max-width: 245px !important legado de matrix-style.css */
+    .button.btn {
+        max-width: 100% !important;
+    }
+
+    .modal-footer .button.btn {
+        min-width: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+    }
+}
+
+/* Hierarquia global segura acima da #sidebar (99999) */
+.ui-front,
+.ui-autocomplete,
+.ui-datepicker {
+    z-index: 100095 !important;
+}
+
+.swal2-container {
+    z-index: 100200 !important;
+}
+
+/* Padrao global para modais Bootstrap 2 legados no tema escuro */
+html.mapos-theme-dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal),
+body.dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) {
+    background: #141925 !important;
+    border: 1px solid #334155 !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55) !important;
+}
+
+html.mapos-theme-dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-header,
+body.dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-header {
+    background: #1e293b !important;
+    color: #f8fafc !important;
+    border-bottom: 1px solid #334155 !important;
+}
+
+html.mapos-theme-dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-header .close,
+body.dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-header .close {
+    color: #cbd5e1 !important;
+    opacity: 0.85 !important;
+    text-shadow: none !important;
+}
+
+html.mapos-theme-dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-body,
+body.dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-body {
+    background: #141925 !important;
+    color: #e2e8f0 !important;
+}
+
+html.mapos-theme-dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-body h4,
+html.mapos-theme-dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-body h5,
+html.mapos-theme-dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-body p,
+html.mapos-theme-dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-body label,
+body.dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-body h4,
+body.dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-body h5,
+body.dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-body p,
+body.dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-body label {
+    color: #e2e8f0 !important;
+}
+
+html.mapos-theme-dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-footer,
+body.dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal) .modal-footer {
+    background: #0f172a !important;
+    border-top: 1px solid #334155 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+}
+
+@media (max-width: 480px) {
+    html.mapos-theme-dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal).fade.in,
+    body.dark .modal:not(.pdv-modal):not(.ml-modal):not(.ml-net-modal):not(.af-modal):not(.eac-modal):not(.fat-modal):not(.cr-modal).fade.in {
+        top: 16px !important;
+        left: 10px !important;
+        right: 10px !important;
+        width: auto !important;
+        margin: 0 !important;
+    }
+}
+
+/* Padrao global para janelas/modais interativos Zero-Scroll (Desktop e Mobile) */
+.mapos-modal-zeroscroll.in {
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    height: min(720px, calc(var(--mapos-vh, 100dvh) - 24px)) !important;
+    max-height: calc(var(--mapos-vh, 100dvh) - 24px) !important;
+}
+
+.mapos-modal-zeroscroll > .modal-header,
+.mapos-modal-zeroscroll > .modal-footer {
+    flex: 0 0 auto !important;
+}
+
+.mapos-modal-zeroscroll > .modal-body {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+.mapos-modal-scroll-area {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 760px) {
+    .mapos-modal-zeroscroll.in {
+        width: calc(100vw - 12px) !important;
+        max-width: calc(100vw - 12px) !important;
+        height: calc(var(--mapos-vh, 100dvh) - 12px) !important;
+        max-height: calc(var(--mapos-vh, 100dvh) - 12px) !important;
+        border-radius: 12px !important;
+    }
+
+    .mapos-modal-zeroscroll > .modal-footer {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+        padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+}
+
+/* Campo global com botão de câmera para leitura de código de barras */
+.mapos-barcode-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.mapos-barcode-field > input {
+    width: 100% !important;
+    min-width: 0 !important;
+    padding-right: 38px !important;
+    text-overflow: ellipsis;
+    box-sizing: border-box !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mapos-barcode-field > input.is-scan-flash {
+    border-color: #10b981 !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important;
+}
+
+.mapos-barcode-field > input.is-dup-warn {
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18) !important;
+}
+
+.mapos-barcode-dup-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 5px;
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    word-break: break-word;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.mapos-barcode-dup-alert i {
+    font-size: 14px;
+    line-height: 1.2;
+    flex: 0 0 auto;
+    color: #d97706;
+}
+
+.mapos-barcode-dup-alert a {
+    color: #b45309;
+    font-weight: 700;
+    text-decoration: underline;
+    white-space: nowrap;
+}
+
+html.mapos-theme-dark .mapos-barcode-dup-alert,
+body.dark .mapos-barcode-dup-alert {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(251, 191, 36, 0.35);
+    color: #fde68a;
+}
+
+html.mapos-theme-dark .mapos-barcode-dup-alert i,
+body.dark .mapos-barcode-dup-alert i {
+    color: #fbbf24;
+}
+
+html.mapos-theme-dark .mapos-barcode-dup-alert a,
+body.dark .mapos-barcode-dup-alert a {
+    color: #fcd34d;
+}
+
+.mapos-barcode-cam-btn {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #0f766e;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    cursor: pointer;
+    z-index: 2;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mapos-barcode-cam-btn:hover,
+.mapos-barcode-cam-btn:focus-visible {
+    background: rgba(15, 118, 110, 0.12);
+    color: #0d9488;
+    outline: none;
+}
+
+html.mapos-theme-dark .mapos-barcode-cam-btn,
+body.dark .mapos-barcode-cam-btn {
+    color: #5eead4;
+}
+
+html.mapos-theme-dark .mapos-barcode-cam-btn:hover,
+html.mapos-theme-dark .mapos-barcode-cam-btn:focus-visible,
+body.dark .mapos-barcode-cam-btn:hover,
+body.dark .mapos-barcode-cam-btn:focus-visible {
+    background: rgba(94, 234, 212, 0.16);
+    color: #99f6e4;
+}
+
+/* Modal global Leitor de Código de Barras pela Câmera */
+html.mapos-scan-open,
+body.mapos-scan-open {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+
+#maposBarcodeScannerModal.mapos-barcode-modal {
+    z-index: 100045 !important;
+    width: 440px !important;
+    max-width: calc(100vw - 24px) !important;
+    left: 50% !important;
+    right: auto !important;
+    top: 50% !important;
+    bottom: auto !important;
+    margin: 0 !important;
+    transform: translate(-50%, -50%) !important;
+    border-radius: 14px !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28) !important;
+}
+
+#maposBarcodeScannerModal.mapos-barcode-modal.in {
+    height: min(560px, calc(var(--mapos-vh, 100dvh) - 24px)) !important;
+    max-height: calc(var(--mapos-vh, 100dvh) - 24px) !important;
+}
+
+#maposBarcodeScannerModal .modal-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    padding: 12px 16px !important;
+    background: #f8fafc !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+
+#maposBarcodeScannerModal .modal-header h5 {
+    margin: 0 !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 7px !important;
+}
+
+#maposBarcodeScannerModal .modal-header .close {
+    margin: 0 !important;
+    font-size: 22px !important;
+    line-height: 1 !important;
+    color: #64748b !important;
+    opacity: 0.85 !important;
+    text-shadow: none !important;
+}
+
+#maposBarcodeScannerModal .modal-body {
+    padding: 12px 16px !important;
+}
+
+.mapos-scan-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.mapos-scan-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    max-height: 280px;
+    background: #0f172a;
+    border-radius: 10px;
+    overflow: hidden;
+    flex: 0 0 auto;
+}
+
+#maposScanVideo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.mapos-scan-reticle {
+    position: absolute;
+    inset: 18% 12%;
+    border: 2px solid rgba(20, 184, 166, 0.9);
+    border-radius: 10px;
+    box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.38);
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.mapos-scan-laser {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 50%;
+    height: 2px;
+    background: #ef4444;
+    box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+    animation: maposScanPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes maposScanPulse {
+    0%, 100% { transform: translateY(-22px); opacity: 0.7; }
+    50% { transform: translateY(22px); opacity: 1; }
+}
+
+.mapos-scan-status {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #0f766e;
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    border-radius: 8px;
+    padding: 7px 10px;
+    text-align: center;
+    line-height: 1.35;
+}
+
+.mapos-scan-status.is-error {
+    color: #b91c1c;
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.mapos-scan-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.mapos-scan-controls .button.btn {
+    width: 100% !important;
+    min-width: 0;
+}
+
+.mapos-scan-controls .is-hidden {
+    display: none !important;
+}
+
+#maposScanTorchBtn.is-on {
+    box-shadow: 0 0 0 2px #f59e0b !important;
+}
+
+.mapos-scan-manual-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 6px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.mapos-scan-manual-wrap label {
+    margin: 0 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    color: #475569 !important;
+}
+
+.mapos-scan-manual-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    align-items: center;
+}
+
+.mapos-scan-manual-row input {
+    width: 100% !important;
+    height: 36px !important;
+    margin: 0 !important;
+    padding: 0 10px !important;
+    border-radius: 8px !important;
+    box-sizing: border-box !important;
+    font-size: 13px !important;
+}
+
+#maposBarcodeScannerModal .modal-footer {
+    display: flex !important;
+    justify-content: flex-end !important;
+    align-items: center !important;
+    padding: 10px 16px !important;
+    background: #f8fafc !important;
+    border-top: 1px solid #e2e8f0 !important;
+}
+
+#maposBarcodeScannerModal .button.btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    height: 36px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+}
+
+#maposBarcodeScannerModal .button.btn .button__icon {
+    flex: 0 0 auto !important;
+}
+
+#maposBarcodeScannerModal .button.btn .button__text2 {
+    flex: 1 1 auto !important;
+    min-width: 0;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 12px !important;
+}
+
+html.mapos-theme-dark #maposBarcodeScannerModal.mapos-barcode-modal,
+body.dark #maposBarcodeScannerModal.mapos-barcode-modal {
+    background: #141925 !important;
+    border-color: #2f384c !important;
+    color: #e2e8f0 !important;
+}
+
+html.mapos-theme-dark #maposBarcodeScannerModal .modal-header,
+html.mapos-theme-dark #maposBarcodeScannerModal .modal-footer,
+body.dark #maposBarcodeScannerModal .modal-header,
+body.dark #maposBarcodeScannerModal .modal-footer {
+    background: #0f172a !important;
+    border-color: #2f384c !important;
+}
+
+html.mapos-theme-dark #maposBarcodeScannerModal .modal-header h5,
+html.mapos-theme-dark #maposBarcodeScannerModal .modal-header .close,
+body.dark #maposBarcodeScannerModal .modal-header h5,
+body.dark #maposBarcodeScannerModal .modal-header .close {
+    color: #f1f5f9 !important;
+}
+
+html.mapos-theme-dark .mapos-scan-status,
+body.dark .mapos-scan-status {
+    background: rgba(20, 184, 166, 0.14);
+    border-color: rgba(45, 212, 191, 0.35);
+    color: #5eead4;
+}
+
+html.mapos-theme-dark .mapos-scan-status.is-error,
+body.dark .mapos-scan-status.is-error {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+}
+
+html.mapos-theme-dark .mapos-scan-manual-wrap,
+body.dark .mapos-scan-manual-wrap {
+    border-color: #2f384c;
+}
+
+html.mapos-theme-dark .mapos-scan-manual-wrap label,
+body.dark .mapos-scan-manual-wrap label {
+    color: #cbd5e1 !important;
+}
+
+html.mapos-theme-dark .mapos-scan-manual-row input,
+body.dark .mapos-scan-manual-row input {
+    background: #1e2433 !important;
+    border-color: #3b4761 !important;
+    color: #f8fafc !important;
+}
+
+@media (max-width: 760px) {
+    #maposBarcodeScannerModal.mapos-barcode-modal.in {
+        width: calc(100vw - 12px) !important;
+        max-width: calc(100vw - 12px) !important;
+        height: min(560px, calc(var(--mapos-vh, 100dvh) - 12px)) !important;
+        max-height: calc(var(--mapos-vh, 100dvh) - 12px) !important;
+    }
+
+    #maposBarcodeScannerModal .modal-footer {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    #maposBarcodeScannerModal .modal-footer .button.btn {
+        width: 100% !important;
+    }
+}
+
+/* Regra global: campos curtos (datas, horas, meses, valores) nao devem esticar 100% sozinhos em telas estreitas */
+.mapos-field-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-items: start;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.mapos-field-pair > * {
+    min-width: 0;
+}
+
+.mapos-field-triple {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    align-items: start;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.mapos-field-triple > * {
+    min-width: 0;
+}
+
+@media (max-width: 768px) {
+    .mapos-compact-field,
+    .mapos-compact-input {
+        width: auto !important;
+        max-width: min(210px, 100%) !important;
+    }
+
+    input[type="date"]:not(.af-date-native-overlay):not(.mapos-full-width),
+    input[type="month"]:not(.mapos-full-width) {
+        max-width: min(200px, 100%);
+    }
+
+    input[type="time"]:not(.mapos-full-width) {
+        max-width: min(145px, 100%);
+    }
+
+    .mapos-field-pair input[type="date"],
+    .mapos-field-pair input[type="time"],
+    .mapos-field-pair input[type="text"],
+    .mapos-field-pair input[type="number"],
+    .mapos-field-pair select,
+    .mapos-field-triple input[type="time"],
+    .mapos-field-triple input[type="text"] {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+    }
+}
+
+/* Trava global de scroll para modais Bootstrap 2 sem resetar scrollY */
+html.mapos-modal-scroll-lock,
+body.mapos-modal-scroll-lock {
+    height: auto !important;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+}
+
+/* Botões de ação .btn-nwe* nítidos em todos os temas escuros (sem text-shadow turvo) */
+html.mapos-theme-dark a.btn-nwe,
+html.mapos-theme-dark a.btn-nwe2,
+html.mapos-theme-dark a.btn-nwe3,
+html.mapos-theme-dark a.btn-nwe4,
+html.mapos-theme-dark a.btn-nwe5,
+html.mapos-theme-dark a.btn-nwe6,
+body.dark a.btn-nwe,
+body.dark a.btn-nwe2,
+body.dark a.btn-nwe3,
+body.dark a.btn-nwe4,
+body.dark a.btn-nwe5,
+body.dark a.btn-nwe6,
+.dash-erp-root.is-default-dark-cards a.btn-nwe,
+.dash-erp-root.is-default-dark-cards a.btn-nwe2,
+.dash-erp-root.is-default-dark-cards a.btn-nwe3,
+.dash-erp-root.is-default-dark-cards a.btn-nwe4,
+.dash-erp-root.is-default-dark-cards a.btn-nwe5,
+.dash-erp-root.is-default-dark-cards a.btn-nwe6 {
+    text-shadow: none !important;
+    filter: none !important;
+    background-color: #26293a;
+    border: 1px solid #475569;
+    border-radius: 7px;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+html.mapos-theme-dark a.btn-nwe i,
+html.mapos-theme-dark a.btn-nwe2 i,
+html.mapos-theme-dark a.btn-nwe3 i,
+html.mapos-theme-dark a.btn-nwe4 i,
+html.mapos-theme-dark a.btn-nwe5 i,
+html.mapos-theme-dark a.btn-nwe6 i,
+body.dark a.btn-nwe i,
+body.dark a.btn-nwe2 i,
+body.dark a.btn-nwe3 i,
+body.dark a.btn-nwe4 i,
+body.dark a.btn-nwe5 i,
+body.dark a.btn-nwe6 i,
+.dash-erp-root.is-default-dark-cards a.btn-nwe i,
+.dash-erp-root.is-default-dark-cards a.btn-nwe2 i,
+.dash-erp-root.is-default-dark-cards a.btn-nwe3 i,
+.dash-erp-root.is-default-dark-cards a.btn-nwe4 i,
+.dash-erp-root.is-default-dark-cards a.btn-nwe5 i,
+.dash-erp-root.is-default-dark-cards a.btn-nwe6 i {
+    text-shadow: none !important;
+    filter: none !important;
+}
+
+html.mapos-theme-dark a.btn-nwe,
+body.dark a.btn-nwe,
+.dash-erp-root.is-default-dark-cards a.btn-nwe { color: #e2e8f0 !important; }
+html.mapos-theme-dark a.btn-nwe2,
+body.dark a.btn-nwe2,
+.dash-erp-root.is-default-dark-cards a.btn-nwe2 { color: #38bdf8 !important; }
+html.mapos-theme-dark a.btn-nwe3,
+body.dark a.btn-nwe3,
+.dash-erp-root.is-default-dark-cards a.btn-nwe3 { color: #60a5fa !important; }
+html.mapos-theme-dark a.btn-nwe4,
+body.dark a.btn-nwe4,
+.dash-erp-root.is-default-dark-cards a.btn-nwe4 { color: #f87171 !important; }
+html.mapos-theme-dark a.btn-nwe5,
+body.dark a.btn-nwe5,
+.dash-erp-root.is-default-dark-cards a.btn-nwe5 { color: #34d399 !important; }
+html.mapos-theme-dark a.btn-nwe6,
+body.dark a.btn-nwe6,
+.dash-erp-root.is-default-dark-cards a.btn-nwe6 { color: #fbbf24 !important; }
+
+html.mapos-theme-dark a.btn-nwe:hover,
+html.mapos-theme-dark a.btn-nwe2:hover,
+html.mapos-theme-dark a.btn-nwe3:hover,
+html.mapos-theme-dark a.btn-nwe4:hover,
+html.mapos-theme-dark a.btn-nwe5:hover,
+html.mapos-theme-dark a.btn-nwe6:hover,
+body.dark a.btn-nwe:hover,
+body.dark a.btn-nwe2:hover,
+body.dark a.btn-nwe3:hover,
+body.dark a.btn-nwe4:hover,
+body.dark a.btn-nwe5:hover,
+body.dark a.btn-nwe6:hover,
+.dash-erp-root.is-default-dark-cards a.btn-nwe:hover,
+.dash-erp-root.is-default-dark-cards a.btn-nwe2:hover,
+.dash-erp-root.is-default-dark-cards a.btn-nwe3:hover,
+.dash-erp-root.is-default-dark-cards a.btn-nwe4:hover,
+.dash-erp-root.is-default-dark-cards a.btn-nwe5:hover,
+.dash-erp-root.is-default-dark-cards a.btn-nwe6:hover {
+    background-color: #334155 !important;
+    border-color: #64748b !important;
+}
+
+/* Hover global de linhas de tabela em temas escuros (sobrescreve tr:hover #f6f6f6 de matrix-style.css) */
+html.mapos-theme-dark table thead tr:hover,
+body.dark table thead tr:hover,
+.dash-erp-root.is-default-dark-cards table thead tr:hover {
+    background: transparent !important;
+}
+
+html.mapos-theme-dark table tbody tr:hover,
+html.mapos-theme-dark table tbody tr:hover > td,
+html.mapos-theme-dark table tbody tr:hover > th,
+html.mapos-theme-dark .table-hover tbody tr:hover > td,
+html.mapos-theme-dark .table-hover tbody tr:hover > th,
+body.dark table tbody tr:hover,
+body.dark table tbody tr:hover > td,
+body.dark table tbody tr:hover > th,
+body.dark .table-hover tbody tr:hover > td,
+body.dark .table-hover tbody tr:hover > th,
+.dash-erp-root.is-default-dark-cards table tbody tr:hover,
+.dash-erp-root.is-default-dark-cards table tbody tr:hover > td,
+.dash-erp-root.is-default-dark-cards table tbody tr:hover > th,
+.dash-erp-root.is-default-dark-cards .table-hover tbody tr:hover > td,
+.dash-erp-root.is-default-dark-cards .table-hover tbody tr:hover > th {
+    background: rgba(148, 163, 184, 0.13) !important;
+    color: #f1f5f9 !important;
+}
+
+/* Regra global: observações e validações nunca desalinham inputs na mesma linha */
+.mapos-field-pair,
+.mapos-field-triple,
+.os-form-detalhes .os-grid-2,
+.os-form-detalhes .os-grid-3,
+.venda-top-grid,
+.produto-grid-row,
+.eac-form-grid-2,
+.eac-form-grid-3,
+.eac-perm-top,
+.cli-pair-grid,
+.fat-grid {
+    align-items: start !important;
+}
+
+.os-form-detalhes .os-field,
+.venda-field,
+.produto-field,
+.eac-field,
+.cli-field {
+    justify-content: flex-start !important;
+}
+
+.os-form-detalhes .os-field > label,
+.os-form-detalhes .os-field > .os-label-row,
+.venda-field > label,
+.venda-field > .os-label-row,
+.produto-field > label,
+.eac-field > label,
+.cli-field > label,
+.cli-field > .cli-field-label-row,
+.fat-grid > .fat-col > label,
+.fat-grid > .fat-col > .fat-cli-header {
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 5px !important;
+    line-height: 1.25;
+}
+
+.os-label-row,
+.cli-field-label-row,
+.fat-cli-header {
+    justify-content: space-between;
+}
+
+.os-label-row > label,
+.cli-field-label-row > label,
+.fat-cli-header > label {
+    margin-bottom: 0 !important;
+    min-height: 0 !important;
+}
+
+.os-field .help-inline,
+.os-field label.error,
+.os-field > small,
+.venda-field .help-inline,
+.venda-field label.error,
+.venda-field > small,
+.produto-field .help-inline,
+.produto-field label.error,
+.produto-field > small,
+.eac-field .help-inline,
+.eac-field label.error,
+.eac-field > small,
+.cli-field .help-inline,
+.cli-field label.error,
+.cli-field > small,
+.fat-col .help-inline,
+.fat-col label.error,
+.fat-col > small {
+    display: block;
+    margin-top: 4px;
+    margin-bottom: 0;
+    font-size: 11.5px;
+    line-height: 1.3;
+    min-height: 0 !important;
+}
+
+.os-field .help-inline,
+.os-field label.error,
+.venda-field .help-inline,
+.venda-field label.error,
+.produto-field .help-inline,
+.produto-field label.error,
+.eac-field .help-inline,
+.eac-field label.error,
+.cli-field .help-inline,
+.cli-field label.error,
+.fat-col .help-inline,
+.fat-col label.error {
+    color: #dc2626 !important;
+}
+
+html.mapos-theme-dark .os-field .help-inline,
+html.mapos-theme-dark .os-field label.error,
+html.mapos-theme-dark .venda-field .help-inline,
+html.mapos-theme-dark .venda-field label.error,
+html.mapos-theme-dark .produto-field .help-inline,
+html.mapos-theme-dark .produto-field label.error,
+html.mapos-theme-dark .eac-field .help-inline,
+html.mapos-theme-dark .eac-field label.error,
+html.mapos-theme-dark .cli-field .help-inline,
+html.mapos-theme-dark .cli-field label.error,
+html.mapos-theme-dark .fat-col .help-inline,
+html.mapos-theme-dark .fat-col label.error,
+body.dark .os-field .help-inline,
+body.dark .os-field label.error,
+body.dark .venda-field .help-inline,
+body.dark .venda-field label.error,
+body.dark .produto-field .help-inline,
+body.dark .produto-field label.error,
+body.dark .eac-field .help-inline,
+body.dark .eac-field label.error,
+body.dark .cli-field .help-inline,
+body.dark .cli-field label.error,
+body.dark .fat-col .help-inline,
+body.dark .fat-col label.error {
+    color: #f87171 !important;
+}

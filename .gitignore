@@ -1,0 +1,67 @@
+# Dependências (geradas automaticamente nas Releases do GitHub Actions)
+/vendor/
+/application/vendor/
+application/vendor/
+vendor/
+
+# Ambientes e credenciais locais (NUNCA versionar)
+application/.env
+application/.env.*
+!application/.env.example
+application/.multilojas.json
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+docker/.env
+
+# Bancos de teste e dados locais
+/install/files
+/docker/data
+banco de testes*.sql
+*.sqlite
+*.db
+
+# Arquivos e mídias enviados por usuários
+uploads/
+assets/uploads/*
+!assets/uploads/index.html
+assets/anexos/*
+!assets/anexos/index.html
+assets/arquivos/*
+!assets/arquivos/index.html
+assets/userImage/*
+!assets/userImage/index.html
+
+# Logs, sessões e temporários
+application/logs/*
+!application/logs/index.html
+ci_sessions/*
+!ci_sessions/index.html
+application/cache/ota_chunks/
+application/cache/*
+!application/cache/.htaccess
+!application/cache/index.html
+*.ota_tmp_*
+
+# Diretório legado com config local (imagem já existe em assets/img/smartphone_new.png)
+Checklist 2.0/
+
+# Documentos internos de agentes e controle local (NUNCA publicar no GitHub)
+Atualizações.md
+AGENTS.md
+GUIA_*.md
+HISTORICO_*.md
+RELEASE_PENDENTE.md
+
+# IDEs e sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.php_cs.cache
+.php-cs-fixer.cache
+_ide_helper.php
+!blank/.gitkeep

@@ -1,0 +1,68 @@
+# Map-OS ERP
+
+Sistema completo de gestão para assistências técnicas, lojas e prestadores de serviço — baseado no CodeIgniter 3 + PHP 8.3, com evolução contínua mantida por **Felipe Ferreira** (`feliphferreira/mapos-erp`).
+
+> **Versão atual:** `v5.0.0`  
+> **Compatibilidade:** PHP 8.3 • MySQL 8+ / MariaDB 10.6+
+
+---
+
+## Principais Recursos
+
+- **Frente de Caixa (PDV)** ágil em tela única com leitura de código de barras por câmera, atalhos de teclado, carrinho responsivo e faturamento integrado.
+- **Ordens de Serviço (O.S.) e Checklists** com histórico de status, padrão de desbloqueio, fotos, laudo técnico, PDF e cálculo automático de custos/comissões.
+- **Vendas, Estoque e Variações de Produto** com baixa/estorno automático, controle de avarias/trocas e movimentações auditáveis.
+- **Pedido de Compra & Conferência** com gestão de prioridades, pedidos de clientes, itens comprados e devoluções ao fornecedor.
+- **Agenda & Fluxos** com visão mensal e timeline diária responsiva, recorrências e sincronização ICS.
+- **Pós-Serviço** com acompanhamento de satisfação e avaliação no Google.
+- **Vitrine Online** integrada ao catálogo de produtos/serviços com suporte a subdomínio e Estúdio de Fotos.
+- **Multi-Lojas e Filiais** com troca rápida de unidade e transferência segura de estoque entre bancos.
+- **Carteira de Vendedores e Comissões** com liberação por recebimento/parcela, relatórios de lucro e exportação `.xlsx` / PDF.
+- **Segurança reforçada**: 2FA (TOTP), rate limit de login, CSRF rotativo, cabeçalhos HTTP de segurança e permissões granulares por usuário.
+- **Atualização dupla (Online via GitHub + Offline via ZIP)**:
+  - Notificações automáticas (pontinho vermelho na engrenagem, aviso superior e banner no Dashboard) exclusivas para administradores (`cSistema`).
+  - Atualização em 1 clique preservando `.env`, `database.php`, `.multilojas.json`, mídias de usuário e `.htaccess`.
+  - Fallback automático para download manual e envio via ZIP em lotes para hospedagens compartilhadas restritas.
+  - Suporte a canais **Estável**, **Beta** e **Canary** (detalhes em [`docs/COMO_LANCAR_ATUALIZACAO.md`](docs/COMO_LANCAR_ATUALIZACAO.md)).
+
+---
+
+## Guias de Instalação Passo a Passo
+
+Escolha o ambiente onde você vai rodar o Map-OS ERP:
+
+| Ambiente | Guia Completo |
+| :--- | :--- |
+| **InfinityFree (Hospedagem Gratuita)** | [`docs/INSTALACAO_INFINITYFREE.md`](docs/INSTALACAO_INFINITYFREE.md) |
+| **Oracle Cloud VM (Ubuntu Always Free)** | [`docs/INSTALACAO_ORACLE_VM.md`](docs/INSTALACAO_ORACLE_VM.md) |
+| **Notebook / PC Windows (Laragon, XAMPP ou Docker)** | [`docs/INSTALACAO_WINDOWS.md`](docs/INSTALACAO_WINDOWS.md) |
+| **Notebook / PC Linux (Apache/PHP ou Docker)** | [`docs/INSTALACAO_LINUX.md`](docs/INSTALACAO_LINUX.md) |
+| **Como lançar novas atualizações no GitHub** | [`docs/COMO_LANCAR_ATUALIZACAO.md`](docs/COMO_LANCAR_ATUALIZACAO.md) |
+
+---
+
+## Requisitos do Servidor
+
+- **PHP 8.3** com extensões: `mysqli`, `mbstring`, `gd`, `curl`, `zip`, `intl`, `xml`, `openssl`
+- **MySQL 8.0+** ou **MariaDB 10.6+**
+- **Apache** (com `mod_rewrite`) ou **Nginx**
+- **Composer** apenas se for clonar o repositório via Git (nas **Releases** do GitHub, o `.zip` já vem pronto com `application/vendor/` incluso!)
+
+---
+
+## Como Atualizar um Sistema Já Instalado
+
+1. Acesse o sistema com uma conta administradora (`cSistema`).
+2. Quando uma nova versão for lançada no GitHub, um **pontinho vermelho** aparecerá na engrenagem do topo, além de um aviso no **Dashboard**.
+3. Clique em **Configurações → Atualizações**.
+4. Escolha uma das opções:
+   - **Atualização Online via GitHub:** clique em **Atualizar via GitHub**, revise as opções de preservação (todas marcadas por padrão) e confirme.
+   - **Atualização Local via ZIP:** envie o arquivo `.zip` baixado da página de [Releases](https://github.com/feliphferreira/mapos-erp/releases) ou um pacote OTA parcial (funciona até em hospedagens com limite baixo de upload, pois o envio é fatiado em lotes pelo navegador).
+
+---
+
+## Créditos e Licença
+
+Projeto baseado no [Map-OS](https://github.com/RamonSilva20/mapos) criado por Ramon Silva e comunidade.  
+Customizações e empacotamento ERP mantidos por **Felipe Ferreira** (`feliphferreira`).  
+Distribuído sob os termos da licença contida em [`LICENSE.txt`](LICENSE.txt).

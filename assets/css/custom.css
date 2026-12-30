@@ -1,0 +1,56 @@
+.widget-box0, .widget-box, .widget-box-new, .widget-content { min-width: 0; }
+
+/* Garantir que o calendário (Datepicker) e Autocomplete do jQuery UI fiquem sempre acima do editor Trumbowyg */
+.ui-datepicker,
+#ui-datepicker-div,
+.ui-autocomplete,
+.ui-front {
+    z-index: 99999 !important;
+}
+
+/* Telas estreitas (desktop estreito e mobile): transformar botões superiores e botões da aba Checklist em ícones agrupados */
+@media (max-width: 768px) {
+    .widget-title .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        float: left;
+        margin: 4px 8px 8px 8px;
+    }
+
+    .widget-title .buttons > .btn,
+    .widget-title .buttons .button-container > .btn,
+    .checklist-tab-actions > .btn {
+        width: 34px !important;
+        min-width: 34px !important;
+        max-width: 34px !important;
+        height: 32px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        white-space: nowrap;
+        overflow: hidden;
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        left: 0 !important;
+    }
+
+    .widget-title .buttons > .btn .button__text,
+    .widget-title .buttons > .btn .button__text2,
+    .widget-title .buttons .button-container > .btn .button__text,
+    .widget-title .buttons .button-container > .btn .button__text2,
+    .checklist-tab-actions > .btn .button__text,
+    .checklist-tab-actions > .btn .button__text2 {
+        display: none !important;
+    }
+
+    .widget-title .buttons > .btn .button__icon,
+    .widget-title .buttons .button-container > .btn .button__icon,
+    .checklist-tab-actions > .btn .button__icon {
+        width: 100%;
+        justify-content: center;
+        padding: 0 !important;
+        background: transparent;
+    }
+}

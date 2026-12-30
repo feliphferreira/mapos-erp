@@ -1,0 +1,186 @@
+/* Padrão Global de Abas em Pílulas Arrastáveis (Linha Única Horizontal) */
+.widget-title.mapos-pill-tabs-host,
+.widget-title:has(> ul.nav.nav-tabs:not(.no-pill-tabs)) {
+    height: auto !important;
+    min-height: 44px !important;
+    overflow: visible !important;
+    padding: 0 !important;
+}
+
+ul.nav.nav-tabs:not(.no-pill-tabs),
+.widget-title ul.nav.nav-tabs:not(.no-pill-tabs) {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 7px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 9px 12px !important;
+    float: none !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25) !important;
+    background: transparent !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: pan-x;
+    box-sizing: border-box !important;
+}
+
+ul.nav.nav-tabs:not(.no-pill-tabs)::-webkit-scrollbar,
+.widget-title ul.nav.nav-tabs:not(.no-pill-tabs)::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+ul.nav.nav-tabs:not(.no-pill-tabs)::before,
+ul.nav.nav-tabs:not(.no-pill-tabs)::after,
+.widget-title ul.nav.nav-tabs:not(.no-pill-tabs)::before,
+.widget-title ul.nav.nav-tabs:not(.no-pill-tabs)::after {
+    display: none !important;
+    content: none !important;
+}
+
+ul.nav.nav-tabs:not(.no-pill-tabs).is-dragging,
+ul.nav.nav-tabs:not(.no-pill-tabs).is-dragging > li > a {
+    cursor: grabbing !important;
+}
+
+ul.nav.nav-tabs:not(.no-pill-tabs) > li,
+.widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li {
+    float: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex: 0 0 auto !important;
+    border: none !important;
+    background: transparent !important;
+    line-height: 1 !important;
+}
+
+ul.nav.nav-tabs:not(.no-pill-tabs) > li > a,
+.widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li > a {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    height: 34px !important;
+    padding: 0 14px !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(148, 163, 184, 0.36) !important;
+    background: rgba(148, 163, 184, 0.11) !important;
+    color: #1e293b !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+    box-sizing: border-box !important;
+    transition: all 0.16s ease;
+}
+
+ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:hover,
+ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:focus,
+.widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:hover,
+.widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:focus {
+    border-color: #64748b !important;
+    background: rgba(148, 163, 184, 0.2) !important;
+    color: #0f172a !important;
+}
+
+ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a,
+ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:hover,
+ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:focus,
+.widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a,
+.widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:hover,
+.widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:focus {
+    background: #2D335B !important;
+    border-color: #2D335B !important;
+    color: #ffffff !important;
+    box-shadow: 0 3px 10px rgba(45, 51, 91, 0.22) !important;
+}
+
+/* Preservar destaque próprio das abas de Configurações */
+ul.nav.nav-tabs.cfg-pills-nav > li.active > a,
+ul.nav.nav-tabs.cfg-pills-nav > li.active > a:hover,
+ul.nav.nav-tabs.cfg-pills-nav > li.active > a:focus {
+    background: #0f766e !important;
+    border-color: #0f766e !important;
+    color: #ffffff !important;
+}
+
+/* Suporte aos temas escuros */
+html.mapos-theme-dark ul.nav.nav-tabs:not(.no-pill-tabs) > li > a,
+html.mapos-theme-dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li > a,
+body.dark ul.nav.nav-tabs:not(.no-pill-tabs) > li > a,
+body.dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li > a {
+    background: rgba(15, 23, 42, 0.58) !important;
+    border-color: rgba(148, 163, 184, 0.32) !important;
+    color: #e2e8f0 !important;
+}
+
+html.mapos-theme-dark ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:hover,
+html.mapos-theme-dark ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:focus,
+html.mapos-theme-dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:hover,
+html.mapos-theme-dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:focus,
+body.dark ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:hover,
+body.dark ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:focus,
+body.dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:hover,
+body.dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li > a:focus {
+    background: rgba(30, 41, 59, 0.92) !important;
+    border-color: #64748b !important;
+    color: #ffffff !important;
+}
+
+html.mapos-theme-dark ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a,
+html.mapos-theme-dark ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:hover,
+html.mapos-theme-dark ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:focus,
+html.mapos-theme-dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a,
+html.mapos-theme-dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:hover,
+html.mapos-theme-dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:focus,
+body.dark ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a,
+body.dark ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:hover,
+body.dark ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:focus,
+body.dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a,
+body.dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:hover,
+body.dark .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li.active > a:focus {
+    background: #0284c7 !important;
+    border-color: #0284c7 !important;
+    color: #ffffff !important;
+    box-shadow: 0 3px 12px rgba(2, 132, 199, 0.35) !important;
+}
+
+html.mapos-theme-dark ul.nav.nav-tabs.cfg-pills-nav > li.active > a,
+html.mapos-theme-dark ul.nav.nav-tabs.cfg-pills-nav > li.active > a:hover,
+html.mapos-theme-dark ul.nav.nav-tabs.cfg-pills-nav > li.active > a:focus,
+body.dark ul.nav.nav-tabs.cfg-pills-nav > li.active > a,
+body.dark ul.nav.nav-tabs.cfg-pills-nav > li.active > a:hover,
+body.dark ul.nav.nav-tabs.cfg-pills-nav > li.active > a:focus {
+    background: #0f766e !important;
+    border-color: #0f766e !important;
+    color: #ffffff !important;
+}
+
+@media (max-width: 680px) {
+    ul.nav.nav-tabs:not(.no-pill-tabs),
+    .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) {
+        padding: 8px 10px !important;
+        gap: 6px !important;
+    }
+
+    ul.nav.nav-tabs:not(.no-pill-tabs) > li > a,
+    .widget-title ul.nav.nav-tabs:not(.no-pill-tabs) > li > a {
+        height: 32px !important;
+        padding: 0 11px !important;
+        font-size: 12px !important;
+    }
+}

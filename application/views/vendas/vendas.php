@@ -1,0 +1,1009 @@
+<script src="<?php echo base_url() ?>assets/js/sweetalert2.all.min.js"></script>
+
+<style>
+    .table-custom th, .table-custom td {
+        white-space: nowrap;
+    }
+    .table-custom th {
+        text-align: center !important;
+        vertical-align: middle !important;
+    }
+    .table-custom th.cliente, .table-custom td.cliente {
+        width: 100%;
+    }
+    .btn-zap-acao {
+        display: inline-block;
+        padding: 2px 6px;
+        font-size: 1.5em;
+        color: #16a34a !important;
+        text-shadow: 0 0 3px rgba(22, 163, 74, 0.25);
+        vertical-align: middle;
+    }
+    .btn-zap-acao:hover {
+        color: #15803d !important;
+        text-decoration: none;
+    }
+
+    /* ── Custom Status Dropdown ── */
+    .status-dropdown-wrap {
+        position: relative;
+        display: inline-block;
+    }
+    .status-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        width: 132px;
+        padding: 3px 6px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #fff;
+        cursor: pointer;
+        user-select: none;
+        white-space: nowrap;
+        letter-spacing: .3px;
+        box-shadow: 0 2px 6px rgba(0,0,0,.25);
+        transition: opacity .15s, box-shadow .15s;
+        border: none;
+        outline: none;
+        background: none;
+    }
+    .status-pill:hover  { opacity: .88; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+    .status-pill svg    { flex-shrink: 0; }
+
+    .status-dropdown-menu {
+        display: none;
+        position: fixed;
+        z-index: 100035;
+        background: #1e2030;
+        border-radius: 10px;
+        padding: 4px;
+        box-shadow: 0 8px 24px rgba(0,0,0,.45);
+        width: max-content;
+        overflow-y: auto;
+        overflow-x: hidden;
+        /* Esconder scrollbar mas manter funcional */
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255,255,255,.2) transparent;
+    }
+    .status-dropdown-menu::-webkit-scrollbar { width: 4px; }
+    .status-dropdown-menu::-webkit-scrollbar-track { background: transparent; }
+    .status-dropdown-menu::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 4px; }
+    .status-dropdown-menu.open { display: block; }
+
+    .status-option {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 8px;
+        border-radius: 7px;
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 600;
+        color: #fff;
+        transition: background .15s;
+        white-space: nowrap;
+    }
+    .status-option:hover {
+        background: rgba(255,255,255,.12);
+    }
+    .status-option.active {
+        background: rgba(255,255,255,.18);
+    }
+    .status-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        border: 2px solid rgba(255,255,255,.45);
+    }
+    tr.row-focus-highlight > td {
+        background-color: rgba(72, 192, 192, 0.18) !important;
+        transition: background-color 1.2s ease;
+    }
+    tr.row-focus-highlight > td:first-child {
+        box-shadow: inset 4px 0 0 #48C0C0;
+    }
+
+    .vendas-toolbar,
+    .vendas-toolbar *,
+    .vendas-toolbar *::before,
+    .vendas-toolbar *::after {
+        box-sizing: border-box;
+    }
+    .vendas-toolbar {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 10px 0 12px;
+        width: 100%;
+    }
+    .vendas-top-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .vendas-top-actions .button.btn,
+    .vendas-filter-search-btn.button.btn {
+        height: 36px !important;
+        min-height: 36px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        white-space: nowrap;
+        overflow: hidden;
+    }
+    .vendas-top-actions .button.btn .button__icon,
+    .vendas-filter-search-btn.button.btn .button__icon {
+        flex: 0 0 auto !important;
+        height: 100%;
+        padding: 0 10px;
+    }
+    .vendas-top-actions .button.btn .button__text2,
+    .vendas-filter-search-btn.button.btn .button__text2 {
+        flex: 1 1 auto !important;
+        min-width: 0;
+        height: 100%;
+        padding: 0 12px;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+    .vendas-filter-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.9fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+        gap: 8px;
+        align-items: center;
+        width: 100%;
+        margin: 0;
+    }
+    .vendas-filter-field {
+        min-width: 0;
+    }
+    .vendas-filter-grid input,
+    .vendas-filter-grid select {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        height: 36px !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+    }
+    .vendas-list-wrapper.is-dark .vendas-filter-grid input,
+    .vendas-list-wrapper.is-dark .vendas-filter-grid select {
+        background-color: #252b3b !important;
+        color: #f1f5f9 !important;
+        border-color: #3b4761 !important;
+        color-scheme: dark;
+    }
+    tr.is-clickable-row,
+    .vendas-mobile-card.is-clickable-row {
+        cursor: pointer;
+    }
+    .table-custom tbody tr.is-clickable-row:hover > td {
+        background-color: rgba(72, 192, 192, 0.08) !important;
+    }
+    .row-primary-link {
+        color: inherit;
+        font-weight: 600;
+        text-decoration: none;
+    }
+    .row-primary-link:hover {
+        color: #0284c7;
+        text-decoration: underline;
+    }
+    .vendas-list-wrapper.is-dark .row-primary-link:hover {
+        color: #5eead4;
+    }
+    .vendas-mobile-view {
+        display: none;
+    }
+    @media (max-width: 960px) {
+        .vendas-filter-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .vendas-filter-submit {
+            grid-column: 1 / -1;
+        }
+        .vendas-filter-search-btn {
+            width: 100% !important;
+        }
+        .vendas-desktop-view {
+            display: none !important;
+        }
+        .vendas-mobile-view {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            padding: 12px;
+        }
+    }
+    @media (max-width: 680px) {
+        .vendas-mobile-view {
+            grid-template-columns: minmax(0, 1fr);
+            padding: 10px;
+        }
+    }
+    @media (max-width: 520px) {
+        .vendas-filter-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+    @media (max-width: 480px) {
+        .vendas-top-actions {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            width: 100%;
+            gap: 6px;
+        }
+        .vendas-top-actions .button.btn {
+            width: 100% !important;
+            max-width: none !important;
+        }
+        .vendas-top-actions .button.btn .button__text2 {
+            padding: 0 6px;
+            font-size: 12px;
+        }
+    }
+    .vendas-mobile-card {
+        min-width: 0;
+        box-sizing: border-box;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 12px;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        transition: border-color .15s, box-shadow .15s;
+    }
+    .vendas-mobile-card:hover {
+        border-color: #48C0C0;
+        box-shadow: 0 4px 12px rgba(72, 192, 192, 0.14);
+    }
+    .vendas-mobile-card.row-focus-highlight {
+        border-color: #48C0C0;
+        box-shadow: 0 0 0 2px rgba(72, 192, 192, 0.35);
+        background: rgba(72, 192, 192, 0.07);
+    }
+    .vendas-list-wrapper.is-dark .vendas-mobile-card {
+        background: #1e2433;
+        border-color: #334155;
+        color: #f1f5f9;
+    }
+    .vendas-mobile-card-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .vendas-mobile-card-id {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        background: #f1f5f9;
+        color: #334155;
+    }
+    .vendas-list-wrapper.is-dark .vendas-mobile-card-id {
+        background: #273043;
+        color: #cbd5e1;
+    }
+    .vendas-mobile-card-title {
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.3;
+        word-break: break-word;
+    }
+    .vendas-mobile-meta-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px 10px;
+        padding: 8px 0;
+        border-top: 1px solid #f1f5f9;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 12px;
+    }
+    .vendas-list-wrapper.is-dark .vendas-mobile-meta-grid {
+        border-color: #2f384c;
+    }
+    .vendas-mobile-meta-item {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .vendas-mobile-meta-label {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        color: #64748b;
+    }
+    .vendas-list-wrapper.is-dark .vendas-mobile-meta-label {
+        color: #94a3b8;
+    }
+    .vendas-mobile-card-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .vendas-mobile-empty {
+        grid-column: 1 / -1;
+        text-align: center;
+        padding: 22px 12px;
+        color: #64748b;
+        font-weight: 600;
+    }
+    #vendasListaWrap.is-loading {
+        opacity: 0.6;
+        transition: opacity 0.15s ease;
+    }
+</style>
+
+<?php $isDarkVendasList = in_array((string) ($configuration['app_theme'] ?? ''), ['puredark', 'darkviolet', 'darkorange'], true); ?>
+<div class="new122 vendas-list-wrapper<?= $isDarkVendasList ? ' is-dark' : '' ?>">
+    <div class="widget-title" style="margin: -20px 0 0">
+        <span class="icon">
+            <i class="fas fa-cash-register"></i>
+        </span>
+        <h5>Vendas</h5>
+    </div>
+    <div class="vendas-toolbar">
+        <?php if ($this->permission->checkPermission($this->session->userdata('permissao'), 'aVenda')) { ?>
+            <div class="vendas-top-actions">
+                <a href="<?php echo base_url(); ?>index.php/vendas/adicionar" class="button btn btn-mini btn-success">
+                    <span class="button__icon"><i class='bx bx-plus-circle'></i></span>
+                    <span class="button__text2">Nova Venda</span>
+                </a>
+                <a href="<?php echo site_url('pdv'); ?>" class="button btn btn-mini btn-primary" title="Abrir Frente de Caixa (PDV)">
+                    <span class="button__icon"><i class='bx bx-store-alt'></i></span>
+                    <span class="button__text2">Frente de Caixa</span>
+                </a>
+            </div>
+        <?php } ?>
+        <form id="formFiltroVendas" method="get" action="<?php echo base_url(); ?>index.php/vendas/gerenciar" class="vendas-filter-grid">
+            <div class="vendas-filter-field">
+                <input type="text" name="pesquisa" id="pesquisa" placeholder="Cliente ou nº da venda" autocomplete="off" value="<?= htmlspecialchars((string) $this->input->get('pesquisa')) ?>">
+            </div>
+            <div class="vendas-filter-field">
+                <?php
+                $statusAtivosVendas = $configuration['vendas_status_list_array'] ?? ($configuration['os_status_list_array'] ?? MY_Controller::getTodosStatusSistema());
+                $statusFiltroVendaSel = (string) ($this->input->get('status') ?? '');
+                $statusOpcoesFiltroVenda = $statusAtivosVendas;
+                if ($statusFiltroVendaSel !== '' && ! in_array($statusFiltroVendaSel, $statusOpcoesFiltroVenda, true)) {
+                    $statusOpcoesFiltroVenda[] = $statusFiltroVendaSel;
+                }
+                ?>
+                <select name="status">
+                    <option value="">Selecione status</option>
+                    <?php foreach ($statusOpcoesFiltroVenda as $stOpt) : ?>
+                        <option value="<?= htmlspecialchars($stOpt, ENT_QUOTES, 'UTF-8') ?>" <?= $statusFiltroVendaSel === $stOpt ? 'selected' : '' ?>><?= htmlspecialchars($stOpt, ENT_QUOTES, 'UTF-8') ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="vendas-filter-field">
+                <input type="date" name="data" id="data" placeholder="De" class="datepicker" autocomplete="off" value="<?= htmlspecialchars((string) $this->input->get('data')) ?>">
+            </div>
+            <div class="vendas-filter-field">
+                <input type="date" name="data2" id="data2" placeholder="Até" class="datepicker" autocomplete="off" value="<?= htmlspecialchars((string) $this->input->get('data2')) ?>">
+            </div>
+            <div class="vendas-filter-submit">
+                <button type="submit" class="button btn btn-mini btn-warning vendas-filter-search-btn" title="Pesquisar">
+                    <span class="button__icon"><i class='bx bx-search-alt'></i></span>
+                    <span class="button__text2">Buscar</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div id="vendasListaWrap">
+    <div class="widget-box">
+        <div class="widget-content nopadding tab-content">
+            <?php
+            $vendasPreparedRows = [];
+            if ($results) {
+                $podeVerVenda = $this->permission->checkPermission($this->session->userdata('permissao'), 'vVenda');
+                $podeAdicionarVenda = $this->permission->checkPermission($this->session->userdata('permissao'), 'aVenda');
+                $podeEditarVenda = $this->permission->checkPermission($this->session->userdata('permissao'), 'eVenda');
+                $podeExcluirVenda = $this->permission->checkPermission($this->session->userdata('permissao'), 'dVenda');
+
+                foreach ($results as $r) {
+                    $dataVenda = date('d/m/Y', strtotime($r->dataVenda));
+                    $vencGarantia = '';
+                    if ($r->garantia && is_numeric($r->garantia)) {
+                        $vencGarantia = dateInterval($r->dataVenda, $r->garantia);
+                    }
+                    $corGarantia = '';
+                    if (!empty($vencGarantia)) {
+                        $dataGarantia = explode('/', $vencGarantia);
+                        $dataGarantiaFormatada = $dataGarantia[2] . '-' . $dataGarantia[1] . '-' . $dataGarantia[0];
+                        $corGarantia = (strtotime($dataGarantiaFormatada) >= strtotime(date('d-m-Y'))) ? '#4d9c79' : '#f24c6f';
+                    } elseif ($r->garantia == '0') {
+                        $vencGarantia = 'Sem Garantia';
+                    }
+
+                    $corStatus = match ($r->status) {
+                        'Aberto' => '#00cd00',
+                        'Em Andamento' => '#436eee',
+                        'Orçamento' => '#CDB380',
+                        'Negociação' => '#AEB404',
+                        'Cancelado' => '#CD0000',
+                        'Finalizado' => '#256',
+                        'Faturado' => '#B266FF',
+                        'Aguardando Peças' => '#FF7F00',
+                        'Aprovado' => '#808080',
+                        default => '#E0E4CC',
+                    };
+
+                    $isFocused = !empty($focus_id) && (int) $r->idVendas === (int) $focus_id;
+                    $editavel = $this->vendas_model->isEditable($r->idVendas);
+                    $podeMexerRegistro = ($r->faturado != 1 || $editavel);
+
+                    $rowTargetUrl = '';
+                    if ($podeEditarVenda && $podeMexerRegistro) {
+                        $rowTargetUrl = base_url() . 'index.php/vendas/editar/' . (int) $r->idVendas;
+                    } elseif ($podeVerVenda) {
+                        $rowTargetUrl = base_url() . 'index.php/vendas/visualizar/' . (int) $r->idVendas;
+                    }
+
+                    if ($r->faturado == 1) {
+                        $valorTotalFmt = 'R$ ' . number_format($r->valorTotal, 2, ',', '.');
+                        $descontoFmt = 'R$ ' . number_format($r->desconto, 2, ',', '.');
+                        $faturadoFmt = 'R$ ' . number_format($r->valor_desconto, 2, ',', '.');
+                    } else {
+                        $valorProdutos = isset($r->totalProdutos) ? $r->totalProdutos : 0.00;
+                        $desconto = isset($r->desconto) ? $r->desconto : 0.00;
+                        $valorTotalFmt = 'R$ ' . number_format($valorProdutos, 2, ',', '.');
+                        $descontoFmt = 'R$ ' . number_format($desconto, 2, ',', '.');
+                        $faturadoFmt = 'R$ 0,00';
+                    }
+
+                    $statusColors = [
+                        'Aberto'           => '#00cd00',
+                        'Faturado'         => '#B266FF',
+                        'Negociação'       => '#AEB404',
+                        'Em Andamento'     => '#436eee',
+                        'Orçamento'        => '#CDB380',
+                        'Finalizado'       => '#225566',
+                        'Cancelado'        => '#CD0000',
+                        'Aguardando Peças' => '#FF7F00',
+                        'Aprovado'         => '#808080',
+                    ];
+                    ob_start();
+                    if ($podeEditarVenda) {
+                        echo '<div class="status-dropdown-wrap" data-id="' . (int) $r->idVendas . '" data-current="' . htmlspecialchars($r->status, ENT_QUOTES, 'UTF-8') . '">';
+                        echo '<button type="button" class="status-pill" style="background-color:' . $corStatus . '">';
+                        echo '<svg width="8" height="8" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="rgba(255,255,255,0.55)"/></svg>';
+                        echo htmlspecialchars($r->status, ENT_QUOTES, 'UTF-8');
+                        echo '<svg width="10" height="10" viewBox="0 0 24 24" fill="white"><path d="M7 10l5 5 5-5z"/></svg>';
+                        echo '</button>';
+                        echo '<div class="status-dropdown-menu">';
+                        foreach ($statusColors as $st => $corOpt) {
+                            if (! in_array($st, $statusAtivosVendas, true) && $st !== $r->status) {
+                                continue;
+                            }
+                            $activeClass = ($st == $r->status) ? ' active' : '';
+                            echo '<div class="status-option' . $activeClass . '" data-value="' . htmlspecialchars($st, ENT_QUOTES, 'UTF-8') . '" data-color="' . $corOpt . '">';
+                            echo '<span class="status-dot" style="background-color:' . $corOpt . '"></span>';
+                            echo htmlspecialchars($st, ENT_QUOTES, 'UTF-8');
+                            echo '</div>';
+                        }
+                        echo '</div>';
+                        echo '</div>';
+                    } else {
+                        echo '<span class="badge" style="background-color: ' . $corStatus . '; border-color: ' . $corStatus . '">' . htmlspecialchars($r->status, ENT_QUOTES, 'UTF-8') . '</span>';
+                    }
+                    $statusHtml = ob_get_clean();
+
+                    ob_start();
+                    echo '<div class="mapos-dots-wrap">';
+                    echo '<button type="button" class="btn-mapos-dots" title="Ações da Venda" aria-label="Ações da Venda #' . (int) $r->idVendas . '" aria-expanded="false"><i class="bx bx-dots-vertical-rounded"></i></button>';
+                    echo '<div class="mapos-dots-menu" role="menu">';
+                    if ($podeVerVenda) {
+                        $zapLinkVenda = $this->vendas_model->getWhatsappLinkPublicoVenda(
+                            (int) $r->idVendas,
+                            (string) ($r->celular_cliente ?? ''),
+                            (string) ($r->telefone_cliente ?? '')
+                        );
+                        echo '<a href="' . base_url() . 'index.php/vendas/visualizar/' . $r->idVendas . '" class="mapos-dots-item is-view" role="menuitem" title="Ver mais detalhes"><i class="bx bx-show"></i><span class="mapos-dots-label">Visualizar</span></a>';
+                        echo '<a href="' . htmlspecialchars($zapLinkVenda, ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener" class="mapos-dots-item is-zap" role="menuitem" title="Enviar link da venda no WhatsApp"><i class="bx bxl-whatsapp"></i><span class="mapos-dots-label">Enviar Link</span></a>';
+                        echo '<a href="' . base_url() . 'index.php/vendas/imprimirTermica/' . $r->idVendas . '" target="_blank" class="mapos-dots-item is-cupom" role="menuitem" title="Imprimir Cupom 80mm"><i class="bx bx-receipt"></i><span class="mapos-dots-label">Cupom 80mm</span></a>';
+                        echo '<a href="' . base_url() . 'index.php/vendas/imprimir/' . $r->idVendas . '" target="_blank" class="mapos-dots-item is-a4" role="menuitem" title="Imprimir Papel A4"><i class="bx bx-printer"></i><span class="mapos-dots-label">Papel A4</span></a>';
+                    } else {
+                        echo '<button type="button" class="mapos-dots-item is-zap is-disabled-action" role="menuitem" disabled aria-disabled="true" title="Sem permissão para enviar link"><i class="bx bxl-whatsapp"></i><span class="mapos-dots-label">Enviar Link</span></button>';
+                    }
+                    if ($podeEditarVenda) {
+                        if ($podeMexerRegistro) {
+                            echo '<a href="' . base_url() . 'index.php/vendas/editar/' . $r->idVendas . '" class="mapos-dots-item is-edit" role="menuitem" title="Editar venda"><i class="bx bx-edit"></i><span class="mapos-dots-label">Editar</span></a>';
+                        } else {
+                            echo '<button type="button" class="mapos-dots-item is-edit is-disabled-action" role="menuitem" disabled aria-disabled="true" title="Venda já faturada — edição indisponível"><i class="bx bx-edit"></i><span class="mapos-dots-label">Editar</span></button>';
+                        }
+                    }
+                    if ($podeAdicionarVenda) {
+                        echo '<button type="button" class="mapos-dots-item is-alt btn-copiar-venda" role="menuitem" data-id="' . (int) $r->idVendas . '" data-cliente="' . htmlspecialchars((string) $r->nomeCliente, ENT_QUOTES, 'UTF-8') . '" data-data-origem="' . htmlspecialchars($dataVenda, ENT_QUOTES, 'UTF-8') . '" title="Copiar venda"><i class="bx bx-copy"></i><span class="mapos-dots-label">Copiar</span></button>';
+                    } else {
+                        echo '<button type="button" class="mapos-dots-item is-alt is-disabled-action" role="menuitem" disabled aria-disabled="true" title="Sem permissão para adicionar vendas"><i class="bx bx-copy"></i><span class="mapos-dots-label">Copiar</span></button>';
+                    }
+                    if ($podeExcluirVenda) {
+                        if ($podeMexerRegistro) {
+                            echo '<a href="#modal-excluir" role="menuitem" data-toggle="modal" venda="' . $r->idVendas . '" class="mapos-dots-item is-del" title="Excluir Venda"><i class="bx bx-trash-alt"></i><span class="mapos-dots-label">Excluir</span></a>';
+                        } else {
+                            echo '<button type="button" class="mapos-dots-item is-del is-disabled-action" role="menuitem" disabled aria-disabled="true" title="Venda já faturada — exclusão indisponível"><i class="bx bx-trash-alt"></i><span class="mapos-dots-label">Excluir</span></button>';
+                        }
+                    }
+                    echo '</div>';
+                    echo '</div>';
+                    $dotsHtml = ob_get_clean();
+
+                    $clientSafe = htmlspecialchars((string) $r->nomeCliente, ENT_QUOTES, 'UTF-8');
+                    $clientDisplayHtml = $rowTargetUrl !== ''
+                        ? '<a href="' . htmlspecialchars($rowTargetUrl, ENT_QUOTES, 'UTF-8') . '" class="row-primary-link">' . $clientSafe . '</a>'
+                        : '<span>' . $clientSafe . '</span>';
+
+                    $vendasPreparedRows[] = [
+                        'idVendas' => (int) $r->idVendas,
+                        'isFocused' => $isFocused,
+                        'rowTargetUrl' => $rowTargetUrl,
+                        'clientDisplayHtml' => $clientDisplayHtml,
+                        'dataVenda' => $dataVenda,
+                        'vencGarantia' => $vencGarantia,
+                        'corGarantia' => $corGarantia,
+                        'valorTotalFmt' => $valorTotalFmt,
+                        'descontoFmt' => $descontoFmt,
+                        'faturadoFmt' => $faturadoFmt,
+                        'statusHtml' => $statusHtml,
+                        'vendedorNome' => trim((string) ($r->vendedor_nome ?? '')),
+                        'comissaoObs' => trim((string) ($r->comissao_obs ?? '')),
+                        'dotsHtml' => $dotsHtml,
+                    ];
+                }
+            }
+            $exibirColVendedorVendas = ! isset($configuration['comissao_exibir_coluna_listagens']) || ! empty($configuration['comissao_exibir_coluna_listagens']);
+            ?>
+            <div class="table-responsive vendas-desktop-view">
+                <table class="table table-bordered table-custom">
+                    <thead>
+                        <tr>
+                            <th>Nº</th>
+                            <th class="cliente">Cliente</th>
+                            <?php if ($exibirColVendedorVendas) : ?><th>Vendedor</th><?php endif; ?>
+                            <th>Data da Venda</th>
+                            <th>Venc. da Garantia</th>
+                            <th>Valor Total</th>
+                            <th>Desconto</th>
+                            <th>V. T. (Faturado)</th>
+                            <th>Status</th>
+                            <th style="text-align:center">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (!$vendasPreparedRows) {
+                            echo '<tr><td colspan="' . ($exibirColVendedorVendas ? 10 : 9) . '">Nenhuma Venda Cadastrada</td></tr>';
+                        } else {
+                            foreach ($vendasPreparedRows as $row) {
+                                $classes = [];
+                                if ($row['isFocused']) {
+                                    $classes[] = 'row-focus-highlight';
+                                }
+                                if ($row['rowTargetUrl'] !== '') {
+                                    $classes[] = 'is-clickable-row';
+                                }
+                                $classAttr = ! empty($classes) ? ' class="' . implode(' ', $classes) . '"' : '';
+                                $hrefAttr = $row['rowTargetUrl'] !== '' ? ' data-href="' . htmlspecialchars($row['rowTargetUrl'], ENT_QUOTES, 'UTF-8') . '"' : '';
+
+                                echo '<tr id="venda-row-' . $row['idVendas'] . '"' . $classAttr . $hrefAttr . '>';
+                                echo '<td>' . $row['idVendas'] . '</td>';
+                                echo '<td class="cliente">' . $row['clientDisplayHtml'] . '</td>';
+                                if ($exibirColVendedorVendas) {
+                                    $vendTxtV = $row['vendedorNome'] !== '' ? htmlspecialchars($row['vendedorNome'], ENT_QUOTES, 'UTF-8') : '<span style="opacity:.5;">—</span>';
+                                    $vendTitleV = $row['comissaoObs'] !== '' ? ' title="' . htmlspecialchars($row['comissaoObs'], ENT_QUOTES, 'UTF-8') . '"' : '';
+                                    echo '<td' . $vendTitleV . '>' . $vendTxtV . '</td>';
+                                }
+                                echo '<td>' . $row['dataVenda'] . '</td>';
+                                echo '<td><span class="badge" style="background-color: ' . $row['corGarantia'] . '; border-color: ' . $row['corGarantia'] . '">' . $row['vencGarantia'] . '</span></td>';
+                                echo '<td>' . $row['valorTotalFmt'] . '</td>';
+                                echo '<td>' . $row['descontoFmt'] . '</td>';
+                                echo '<td>' . $row['faturadoFmt'] . '</td>';
+                                echo '<td>' . $row['statusHtml'] . '</td>';
+                                echo '<td class="mapos-dots-cell" style="text-align:center">' . $row['dotsHtml'] . '</td>';
+                                echo '</tr>';
+                            }
+                        } ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="vendas-mobile-view">
+                <?php if (!$vendasPreparedRows) { ?>
+                    <div class="vendas-mobile-empty">Nenhuma Venda Cadastrada</div>
+                <?php } else {
+                    foreach ($vendasPreparedRows as $row) {
+                        $cardClasses = ['vendas-mobile-card'];
+                        if ($row['isFocused']) {
+                            $cardClasses[] = 'row-focus-highlight';
+                        }
+                        if ($row['rowTargetUrl'] !== '') {
+                            $cardClasses[] = 'is-clickable-row';
+                        }
+                        $cardHrefAttr = $row['rowTargetUrl'] !== '' ? ' data-href="' . htmlspecialchars($row['rowTargetUrl'], ENT_QUOTES, 'UTF-8') . '"' : '';
+                        ?>
+                        <div class="<?= implode(' ', $cardClasses) ?>"<?= $cardHrefAttr ?>>
+                            <div class="vendas-mobile-card-head">
+                                <div>
+                                    <span class="vendas-mobile-card-id">Venda #<?= $row['idVendas'] ?></span>
+                                    <div class="vendas-mobile-card-title" style="margin-top: 4px;"><?= $row['clientDisplayHtml'] ?></div>
+                                </div>
+                                <div class="vendas-mobile-actions"><?= $row['dotsHtml'] ?></div>
+                            </div>
+                            <div class="vendas-mobile-meta-grid">
+                                <div class="vendas-mobile-meta-item">
+                                    <span class="vendas-mobile-meta-label">Data</span>
+                                    <span><?= $row['dataVenda'] ?></span>
+                                </div>
+                                <div class="vendas-mobile-meta-item">
+                                    <span class="vendas-mobile-meta-label">Desconto</span>
+                                    <span><?= $row['descontoFmt'] ?></span>
+                                </div>
+                                <div class="vendas-mobile-meta-item">
+                                    <span class="vendas-mobile-meta-label">Valor Total</span>
+                                    <span><?= $row['valorTotalFmt'] ?></span>
+                                </div>
+                                <div class="vendas-mobile-meta-item">
+                                    <span class="vendas-mobile-meta-label">Faturado</span>
+                                    <span><?= $row['faturadoFmt'] ?></span>
+                                </div>
+                                <?php if ($exibirColVendedorVendas && $row['vendedorNome'] !== '') : ?>
+                                <div class="vendas-mobile-meta-item" style="grid-column: 1 / -1;">
+                                    <span class="vendas-mobile-meta-label">Vendedor</span>
+                                    <span><?= htmlspecialchars($row['vendedorNome'], ENT_QUOTES, 'UTF-8') ?></span>
+                                </div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="vendas-mobile-card-foot">
+                                <div><?= $row['statusHtml'] ?></div>
+                                <?php if ($row['vencGarantia'] !== '') { ?>
+                                    <span class="badge" style="background-color: <?= $row['corGarantia'] ?>; border-color: <?= $row['corGarantia'] ?>"><?= $row['vencGarantia'] ?></span>
+                                <?php } ?>
+                            </div>
+                        </div>
+                <?php }
+                } ?>
+            </div>
+            <script>
+                (function () {
+                    var targets = document.querySelectorAll('.row-focus-highlight');
+                    var row = null;
+                    for (var i = 0; i < targets.length; i++) {
+                        if (targets[i].offsetParent !== null) {
+                            row = targets[i];
+                            break;
+                        }
+                    }
+                    if (!row) return;
+                    window.__posicionarFocoLista = function () {
+                        var r = row.getBoundingClientRect();
+                        var parent = row.parentNode;
+                        var idx = parent ? Array.prototype.indexOf.call(parent.children, row) : 0;
+                        if (idx === 0 && r.top >= 0 && r.top <= (window.innerHeight || 800) * 0.6) return;
+                        if (Math.abs(r.top - 12) <= 4) return;
+                        var targetTop = Math.max(0, (window.pageYOffset || document.documentElement.scrollTop || 0) + r.top - 12);
+                        window.scrollTo(0, targetTop);
+                    };
+                    window.__posicionarFocoLista();
+                })();
+            </script>
+        </div>
+    </div>
+    <?php echo $this->pagination->create_links(); ?>
+    </div>
+</div>
+
+<!-- Modal -->
+<div id="modal-excluir" class="modal hide fade" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
+    <form action="<?php echo base_url() ?>index.php/vendas/excluir" method="post">
+        <div class="modal-header">
+            <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
+            <h5 id="myModalLabel">Excluir Venda</h5>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="idVenda" name="id" value="" />
+            <h5 style="text-align: center">Deseja realmente excluir esta Venda?</h5>
+        </div>
+        <div class="modal-footer" style="display:flex;justify-content: center">
+            <button class="button btn btn-warning" data-dismiss="modal" aria-hidden="true">
+              <span class="button__icon"><i class="bx bx-x"></i></span><span class="button__text2">Cancelar</span></button>
+            <button class="button btn btn-danger"><span class="button__icon"><i class='bx bx-trash'></i></span> <span class="button__text2">Excluir</span></button>
+        </div>
+    </form>
+</div>
+
+<script type="text/javascript">
+    $(document).ready(function() {
+        $(document).on('click', 'a', function(event) {
+            var venda = $(this).attr('venda');
+            if (venda) {
+                $('#idVenda').val(venda);
+            }
+        });
+
+        /* ── Custom status dropdown ── */
+        $(document).on('click', '.status-pill', function(e) {
+            e.stopPropagation();
+            var $btn  = $(this);
+            var $wrap = $btn.closest('.status-dropdown-wrap');
+            var $menu = $wrap.find('.status-dropdown-menu');
+            var isOpen = $menu.hasClass('open');
+
+            // fechar outros menus abertos
+            $('.status-dropdown-menu.open').removeClass('open');
+            if (window.MaposDotsMenu) {
+                window.MaposDotsMenu.closeAll();
+            }
+
+            if (!isOpen) {
+                var rect        = $btn[0].getBoundingClientRect();
+                var viewH       = window.innerHeight;
+                var spaceBelow  = viewH - rect.bottom - 10;
+                var spaceAbove  = rect.top - 10;
+                var menuLeft    = rect.left + rect.width / 2;
+
+                // Medir altura real sem conflitar com .open
+                $menu.css({ visibility: 'hidden', display: 'block', top: '-9999px', left: '-9999px', 'max-height': 'none' });
+                var menuH = $menu.outerHeight();
+                $menu.css({ visibility: '', display: '' });
+
+                if (spaceBelow >= menuH) {
+                    // Espaço suficiente abaixo
+                    $menu.css({
+                        top: (rect.bottom + 5) + 'px',
+                        left: menuLeft + 'px',
+                        transform: 'translateX(-50%)',
+                        'max-height': spaceBelow + 'px'
+                    });
+                } else if (spaceAbove >= menuH) {
+                    // Abrir para cima
+                    $menu.css({
+                        top: (rect.top - menuH - 5) + 'px',
+                        left: menuLeft + 'px',
+                        transform: 'translateX(-50%)',
+                        'max-height': spaceAbove + 'px'
+                    });
+                } else {
+                    // Pouco espaço: usar o maior lado com scroll
+                    var useSide = spaceBelow >= spaceAbove ? 'below' : 'above';
+                    var maxH    = Math.max(spaceBelow, spaceAbove);
+                    $menu.css({
+                        top: useSide === 'below'
+                            ? (rect.bottom + 5) + 'px'
+                            : (rect.top - maxH - 5) + 'px',
+                        left: menuLeft + 'px',
+                        transform: 'translateX(-50%)',
+                        'max-height': maxH + 'px'
+                    });
+                }
+
+                $menu.addClass('open');
+            }
+        });
+
+        $(document).on('click', '.status-option', function(e) {
+            e.stopPropagation();
+            var $option = $(this);
+            var $wrap   = $option.closest('.status-dropdown-wrap');
+            var idVenda    = $wrap.data('id');
+            var novoStatus = $option.data('value');
+            $('.status-dropdown-menu').removeClass('open');
+
+            function enviarAtualizacaoStatusVenda(extras) {
+                var payload = {
+                    id: idVenda,
+                    status: novoStatus,
+                    "<?php echo $this->security->get_csrf_token_name(); ?>": "<?php echo $this->security->get_csrf_hash(); ?>"
+                };
+                if (extras && extras.destino) {
+                    payload.cancelamento_destino = extras.destino;
+                    payload.cancelamento_abater_debitos = extras.abater_debitos ? '1' : '0';
+                }
+                $.ajax({
+                    url: '<?php echo base_url() ?>index.php/vendas/atualizar_status',
+                    type: 'POST',
+                    data: payload,
+                    dataType: 'json',
+                    success: function(data) {
+                        if (data.redirect) {
+                            window.location.href = data.redirect;
+                        } else if (data.precisa_decisao && window.MaposCancelarPagoModal) {
+                            window.MaposCancelarPagoModal.verificarEAbrir({
+                                urlDados: '<?php echo site_url('vendas/dadosCancelamento/'); ?>' + idVenda,
+                                docLabel: 'Venda Nº ' + idVenda,
+                                onSimples: function() { enviarAtualizacaoStatusVenda({ destino: 'devolucao', abater_debitos: 0 }); },
+                                onConfirmar: function(decisao) { enviarAtualizacaoStatusVenda(decisao); }
+                            });
+                        } else if (data.result == true) {
+                            location.reload();
+                        } else {
+                            Swal.fire('Erro!', data.message || 'Ocorreu um erro ao atualizar.', 'error')
+                                .then(() => location.reload());
+                        }
+                    },
+                    error: function() {
+                        Swal.fire('Erro!', 'Ocorreu um erro de comunicação com o servidor.', 'error')
+                            .then(() => location.reload());
+                    }
+                });
+            }
+
+            if (String(novoStatus).toLowerCase() === 'cancelado' && window.MaposCancelarPagoModal) {
+                window.MaposCancelarPagoModal.verificarEAbrir({
+                    urlDados: '<?php echo site_url('vendas/dadosCancelamento/'); ?>' + idVenda,
+                    docLabel: 'Venda Nº ' + idVenda,
+                    onSimples: function() {
+                        Swal.fire({
+                            title: 'Tem certeza?',
+                            text: 'Deseja alterar o status desta venda para ' + novoStatus + '?',
+                            type: 'warning',
+                            showCancelButton: true,
+                            confirmButtonColor: '#3085d6',
+                            cancelButtonColor: '#d33',
+                            confirmButtonText: 'Sim, alterar!',
+                            cancelButtonText: 'Cancelar'
+                        }).then((result) => {
+                            if (result.value) {
+                                enviarAtualizacaoStatusVenda();
+                            }
+                        });
+                    },
+                    onConfirmar: function(decisao) {
+                        enviarAtualizacaoStatusVenda(decisao);
+                    }
+                });
+                return;
+            }
+
+            Swal.fire({
+                title: 'Tem certeza?',
+                text: 'Deseja alterar o status desta venda para ' + novoStatus + '?',
+                type: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Sim, alterar!',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.value) {
+                    enviarAtualizacaoStatusVenda();
+                }
+            });
+        });
+
+        // Fechar dropdown ao clicar fora / ESC
+        $(document).on('click', function() {
+            $('.status-dropdown-menu.open').removeClass('open');
+        });
+
+        // Atalho F2 para abrir Nova Venda (já na aba Produtos com Consumidor Final)
+        $(document).keydown(function(e) {
+            if (e.which == 27) {
+                $('.status-dropdown-menu.open').removeClass('open');
+            } else if (e.which == 113) { // F2
+                e.preventDefault();
+                window.location.href = "<?php echo site_url('vendas/adicionar'); ?>";
+            }
+        });
+
+        if (window.__posicionarFocoLista) {
+            window.__posicionarFocoLista();
+        }
+
+        // Busca inteligente em tempo real (com abort, timeout e recuperação em retorno de módulo)
+        var $vendasForm = $('#formFiltroVendas');
+        var $vendasWrap = $('#vendasListaWrap');
+        var vendasLiveTimer = null;
+        var vendasLiveXhr = null;
+        var vendasLiveSeq = 0;
+
+        function executarBuscaVendasLive() {
+            if (!$vendasForm.length || !$vendasWrap.length) return;
+            if (vendasLiveXhr && vendasLiveXhr.readyState !== 4) {
+                vendasLiveXhr.abort();
+            }
+            var mySeq = ++vendasLiveSeq;
+            var url = $vendasForm.attr('action') || window.location.pathname;
+            var qs = $vendasForm.serialize();
+            $vendasWrap.addClass('is-loading');
+
+            vendasLiveXhr = $.ajax({
+                url: url,
+                type: 'GET',
+                dataType: 'html',
+                cache: false,
+                timeout: 15000,
+                data: qs + '&_=' + Date.now()
+            }).done(function (html) {
+                vendasLiveXhr = null;
+                if (mySeq !== vendasLiveSeq) return;
+                if (typeof window.DOMParser === 'function') {
+                    var doc = new DOMParser().parseFromString(html, 'text/html');
+                    var nextWrap = doc.getElementById('vendasListaWrap');
+                    if (nextWrap) {
+                        $vendasWrap.html(nextWrap.innerHTML);
+                        if (window.MaposDotsMenu) {
+                            window.MaposDotsMenu.enhance($vendasWrap[0]);
+                        }
+                    }
+                }
+            }).fail(function (xhr, status) {
+                if (vendasLiveXhr === xhr) vendasLiveXhr = null;
+                if (status === 'abort' || (xhr && xhr.status === 401)) return;
+                if (mySeq !== vendasLiveSeq) return;
+                if (window.showMaposToast) {
+                    window.showMaposToast('Falha ao filtrar vendas. Tente novamente.', 'error', 2600);
+                }
+            }).always(function () {
+                if (mySeq === vendasLiveSeq) {
+                    $vendasWrap.removeClass('is-loading');
+                }
+            });
+        }
+
+        $('#pesquisa').on('input search', function () {
+            clearTimeout(vendasLiveTimer);
+            var q = $(this).val().trim();
+            if (q.length > 0 && q.length < 2 && !/^\d+$/.test(q)) {
+                return;
+            }
+            vendasLiveTimer = setTimeout(executarBuscaVendasLive, 300);
+        });
+        $vendasForm.find('select[name="status"], #data, #data2').on('change', function () {
+            clearTimeout(vendasLiveTimer);
+            executarBuscaVendasLive();
+        });
+        $vendasForm.on('submit', function (e) {
+            e.preventDefault();
+            clearTimeout(vendasLiveTimer);
+            executarBuscaVendasLive();
+        });
+        $(window).on('pageshow', function (e) {
+            if (e.originalEvent && e.originalEvent.persisted) {
+                clearTimeout(vendasLiveTimer);
+                if (vendasLiveXhr && vendasLiveXhr.readyState !== 4) vendasLiveXhr.abort();
+                vendasLiveXhr = null;
+                $vendasWrap.removeClass('is-loading');
+            }
+        });
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible' && $vendasWrap.hasClass('is-loading') && (!vendasLiveXhr || vendasLiveXhr.readyState === 4)) {
+                $vendasWrap.removeClass('is-loading');
+            }
+        });
+
+        $(document).on('click', '.is-clickable-row', function (e) {
+            if ($(e.target).closest('.status-dropdown-wrap, .status-dropdown-menu, .mapos-dots-wrap, .mapos-dots-menu, .vendas-mobile-actions, a, button, input, select, textarea').length) {
+                return;
+            }
+            if (window.getSelection && window.getSelection().toString().length > 0) {
+                return;
+            }
+            var href = $(this).attr('data-href');
+            if (!href) return;
+            if (e.ctrlKey || e.metaKey) {
+                window.open(href, '_blank', 'noopener');
+            } else {
+                window.location.href = href;
+            }
+        });
+    });
+</script>
+<?php $this->load->view('faturamento/modal_cancelar_pago'); ?>
+<?php $this->load->view('componentes/modal_copiar_documento', ['tipo' => 'venda']); ?>

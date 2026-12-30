@@ -1,0 +1,59 @@
+/* ============================
+   table-custom.css
+   Layout unificado para todas as listagens
+   ============================ */
+
+/* Container responsivo — scroll horizontal em telas estreitas */
+.table-responsive {
+    width: 100%;
+    margin-bottom: 15px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Centralização padrão para TH e TD */
+.table-custom th,
+.table-custom td {
+    white-space: nowrap !important;
+    padding: 8px !important;
+    vertical-align: middle !important;
+    text-align: center !important; /* Centralizar tudo por padrão */
+}
+
+/* Coluna de Nome/Descrição: alinhar à esquerda e expandir */
+.table-custom th.col-nome,
+.table-custom td.col-nome {
+    text-align: left !important;
+    width: auto; /* Width auto para permitir scroll horizontal completo */
+    white-space: nowrap !important; /* Evitar quebra no mobile */
+}
+
+.table-custom th.col-id,
+.table-custom td.col-id {
+    width: 50px;
+}
+
+.table-custom th.col-acoes,
+.table-custom td.col-acoes {
+    width: 100px;
+}
+/* Botões de ação: forçar inline apenas fora de menus [⋮] (.prod-dots-menu / .mapos-dots-menu) */
+.table-custom td a.btn-nwe:not(.prod-dots-item):not(.mapos-dots-item),
+.table-custom td a.btn-nwe2:not(.prod-dots-item):not(.mapos-dots-item),
+.table-custom td a.btn-nwe3:not(.prod-dots-item):not(.mapos-dots-item),
+.table-custom td a.btn-nwe4:not(.prod-dots-item):not(.mapos-dots-item),
+.table-custom td a.btn-nwe5:not(.prod-dots-item):not(.mapos-dots-item),
+.table-custom td a.btn-nwe6:not(.prod-dots-item):not(.mapos-dots-item) {
+    display: inline-block !important;
+    padding: 2px 4px !important;
+    vertical-align: middle !important;
+    line-height: 1 !important;
+    margin: 0 2px !important;
+}
+
+.table-custom .col-acoes {
+    width: 80px;
+    text-align: center;
+    vertical-align: middle !important;
+}

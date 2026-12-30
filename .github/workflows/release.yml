@@ -1,0 +1,96 @@
+name: "Build and Publish Release"
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+      - "v*.*.*-*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, mbstring, zip, curl, mysqli
+
+      - name: Install Composer dependencies
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+
+      - name: Detect release channel and flags
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          IS_PRE="false"
+          IS_LATEST="true"
+          CHANNEL="Estável"
+          if echo "$TAG" | grep -qiE '-(canary|alpha|nightly|dev|beta|rc)'; then
+            IS_PRE="true"
+            IS_LATEST="false"
+            if echo "$TAG" | grep -qiE '-(canary|alpha|nightly|dev)'; then
+              CHANNEL="Canary"
+            else
+              CHANNEL="Beta"
+            fi
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$IS_PRE" >> "$GITHUB_OUTPUT"
+          echo "make_latest=$IS_LATEST" >> "$GITHUB_OUTPUT"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+
+      - name: Package clean ZIP under htdocs/
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          OUT_ZIP="${{ github.workspace }}/mapos-erp-${TAG}-release.zip"
+          STAGE="/tmp/mapos-release-stage/htdocs"
+          rm -rf /tmp/mapos-release-stage "$OUT_ZIP"
+          mkdir -p "$STAGE"
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='.vscode/' \
+            --exclude='.idea/' \
+            --exclude='docker/data/' \
+            --exclude='application/.env' \
+            --exclude='application/.env.local' \
+            --exclude='application/.env.production' \
+            --exclude='application/.multilojas.json' \
+            --exclude='application/logs/log-*.php' \
+            --exclude='ci_sessions/*' \
+            --exclude='application/cache/ota_chunks/' \
+            --exclude='application/cache/gh_backups/' \
+            --exclude='Atualizações.md' \
+            --exclude='AGENTS.md' \
+            --exclude='GUIA_*.md' \
+            --exclude='HISTORICO_*.md' \
+            --exclude='RELEASE_PENDENTE.md' \
+            --exclude='assets/uploads/*' \
+            --exclude='assets/anexos/*' \
+            --exclude='assets/arquivos/*' \
+            --exclude='assets/userImage/*' \
+            --exclude='Checklist 2.0/' \
+            --exclude='banco de testes*.sql' \
+            --exclude='_ide_helper.php' \
+            --exclude='*.ota_tmp_*' \
+            ./ "$STAGE/"
+          mkdir -p "$STAGE/assets/uploads" "$STAGE/assets/anexos" "$STAGE/assets/arquivos" "$STAGE/assets/userImage" "$STAGE/application/logs" "$STAGE/ci_sessions"
+          (cd /tmp/mapos-release-stage && zip -rq "$OUT_ZIP" htdocs/)
+          ls -lh "$OUT_ZIP"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: mapos-erp-${{ steps.meta.outputs.tag }}-release.zip
+          name: "Map-OS ERP ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.channel }})"
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          make_latest: ${{ steps.meta.outputs.make_latest }}
+          generate_release_notes: true

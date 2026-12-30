@@ -1,0 +1,262 @@
+/* ==========================================================================
+   Map-OS Global 3-Dots Action Menu ([⋮])
+   Unificado entre listagens administrativas, painéis e portal do cliente.
+   ========================================================================== */
+
+table th.mapos-dots-col-head,
+table td.mapos-dots-cell,
+.table th.mapos-dots-col-head,
+.table td.mapos-dots-cell,
+.table-custom th.mapos-dots-col-head,
+.table-custom td.mapos-dots-cell {
+    text-align: center !important;
+    vertical-align: middle !important;
+    white-space: nowrap !important;
+}
+
+table td.mapos-dots-cell,
+.table td.mapos-dots-cell,
+.table-custom td.mapos-dots-cell {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+}
+
+table.mapos-dots-table thead th,
+table.mapos-dots-table tbody tr.mapos-dots-row > td,
+tr.mapos-dots-row > td {
+    vertical-align: middle !important;
+}
+
+.mapos-dots-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+}
+
+.btn-mapos-dots {
+    width: 28px;
+    height: 28px;
+    box-sizing: border-box !important;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(148, 163, 184, 0.12);
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+    font-size: 17px;
+    line-height: 1;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-mapos-dots:hover,
+.btn-mapos-dots.active,
+.btn-mapos-dots:focus-visible {
+    background: #2D335B;
+    color: #ffffff;
+    border-color: #2D335B;
+    outline: none;
+}
+
+.mapos-dots-menu {
+    display: none;
+    position: fixed;
+    z-index: 100035;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+    padding: 6px;
+    min-width: 192px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    text-align: left;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+}
+
+.mapos-dots-menu.open {
+    display: block;
+}
+
+.mapos-dots-menu .mapos-dots-item,
+table td .mapos-dots-menu .mapos-dots-item,
+.table td .mapos-dots-menu .mapos-dots-item,
+.table-custom td .mapos-dots-menu .mapos-dots-item {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 9px !important;
+    width: 100% !important;
+    padding: 7px 10px !important;
+    margin: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    border-radius: 7px !important;
+    box-sizing: border-box !important;
+    text-decoration: none !important;
+    line-height: 1.3 !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    color: #1e293b !important;
+    text-align: left !important;
+    cursor: pointer;
+    white-space: nowrap !important;
+    transition: background 0.14s ease, color 0.14s ease !important;
+}
+
+.mapos-dots-menu .mapos-dots-item:hover,
+.mapos-dots-menu .mapos-dots-item:focus-visible,
+table td .mapos-dots-menu .mapos-dots-item:hover,
+table td .mapos-dots-menu .mapos-dots-item:focus-visible,
+.table td .mapos-dots-menu .mapos-dots-item:hover,
+.table td .mapos-dots-menu .mapos-dots-item:focus-visible,
+.table-custom td .mapos-dots-menu .mapos-dots-item:hover,
+.table-custom td .mapos-dots-menu .mapos-dots-item:focus-visible {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    outline: none !important;
+}
+
+.mapos-dots-menu .mapos-dots-item i,
+table td .mapos-dots-menu .mapos-dots-item i,
+.table td .mapos-dots-menu .mapos-dots-item i,
+.table-custom td .mapos-dots-menu .mapos-dots-item i {
+    font-size: 17px !important;
+    width: 20px !important;
+    min-width: 20px;
+    text-align: center !important;
+    flex-shrink: 0;
+    line-height: 1 !important;
+    text-shadow: none !important;
+    margin: 0 !important;
+}
+
+.mapos-dots-menu .mapos-dots-item .mapos-dots-label,
+table td .mapos-dots-menu .mapos-dots-item .mapos-dots-label,
+.table td .mapos-dots-menu .mapos-dots-item .mapos-dots-label,
+.table-custom td .mapos-dots-menu .mapos-dots-item .mapos-dots-label {
+    color: #1e293b !important;
+    text-shadow: none !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.3 !important;
+    white-space: nowrap !important;
+}
+
+/* Cores semânticas consistentes nos ícones */
+.mapos-dots-menu .mapos-dots-item.is-view i,
+.mapos-dots-menu .mapos-dots-item.btn-nwe i {
+    color: #0284c7 !important;
+}
+
+.mapos-dots-menu .mapos-dots-item.is-zap i {
+    color: #16a34a !important;
+}
+
+.mapos-dots-menu .mapos-dots-item.is-cupom i {
+    color: #0891b2 !important;
+}
+
+.mapos-dots-menu .mapos-dots-item.is-alt i,
+.mapos-dots-menu .mapos-dots-item.btn-nwe2 i {
+    color: #0d9488 !important;
+}
+
+.mapos-dots-menu .mapos-dots-item.is-a4 i,
+.mapos-dots-menu .mapos-dots-item.btn-nwe6 i {
+    color: #475569 !important;
+}
+
+.mapos-dots-menu .mapos-dots-item.is-edit i,
+.mapos-dots-menu .mapos-dots-item.btn-nwe3 i {
+    color: #d97706 !important;
+}
+
+.mapos-dots-menu .mapos-dots-item.is-extra i,
+.mapos-dots-menu .mapos-dots-item.btn-nwe5 i {
+    color: #7c3aed !important;
+}
+
+.mapos-dots-menu .mapos-dots-item.is-del i,
+.mapos-dots-menu .mapos-dots-item.btn-nwe4 i {
+    color: #dc2626 !important;
+}
+
+/* Estado bloqueado/indisponível: mantém posição alinhada, aparência esmaecida e sinal de proibido */
+.mapos-dots-menu .mapos-dots-item.is-disabled-action,
+.mapos-dots-menu .mapos-dots-item[aria-disabled="true"],
+.mapos-dots-menu .mapos-dots-item:disabled,
+table td .mapos-dots-menu .mapos-dots-item.is-disabled-action,
+table td .mapos-dots-menu .mapos-dots-item.is-disabled-action:hover,
+table td .mapos-dots-menu .mapos-dots-item.is-disabled-action:focus,
+table td .mapos-dots-menu .mapos-dots-item[aria-disabled="true"],
+table td .mapos-dots-menu .mapos-dots-item[aria-disabled="true"]:hover,
+table td .mapos-dots-menu .mapos-dots-item:disabled,
+table td .mapos-dots-menu .mapos-dots-item:disabled:hover,
+.table-custom td .mapos-dots-menu .mapos-dots-item.is-disabled-action,
+.table-custom td .mapos-dots-menu .mapos-dots-item.is-disabled-action:hover,
+.table-custom td .mapos-dots-menu .mapos-dots-item.is-disabled-action:focus {
+    opacity: 0.42 !important;
+    filter: grayscale(65%);
+    cursor: not-allowed !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    pointer-events: auto !important;
+}
+
+.mapos-dots-menu .mapos-dots-item.is-disabled-action *,
+.mapos-dots-menu .mapos-dots-item[aria-disabled="true"] *,
+.mapos-dots-menu .mapos-dots-item:disabled * {
+    cursor: not-allowed !important;
+}
+
+/* Contraste nítido para botão [⋮] e menu no modo escuro */
+html.mapos-theme-dark .btn-mapos-dots,
+body.dark .btn-mapos-dots,
+.is-default-dark-cards .btn-mapos-dots {
+    background: #2b3146;
+    border-color: #4b5575;
+    color: #f8fafc;
+    text-shadow: none !important;
+}
+
+html.mapos-theme-dark .btn-mapos-dots:hover,
+html.mapos-theme-dark .btn-mapos-dots.active,
+body.dark .btn-mapos-dots:hover,
+body.dark .btn-mapos-dots.active,
+.is-default-dark-cards .btn-mapos-dots:hover,
+.is-default-dark-cards .btn-mapos-dots.active {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #ffffff;
+}
+
+html.mapos-theme-dark .mapos-dots-menu,
+body.dark .mapos-dots-menu {
+    background: #1f2433;
+    border-color: #46506e;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+html.mapos-theme-dark .mapos-dots-menu .mapos-dots-item,
+body.dark .mapos-dots-menu .mapos-dots-item {
+    color: #f1f5f9 !important;
+    text-shadow: none !important;
+}
+
+html.mapos-theme-dark .mapos-dots-menu .mapos-dots-item:hover,
+body.dark .mapos-dots-menu .mapos-dots-item:hover {
+    background: rgba(56, 189, 248, 0.16) !important;
+}

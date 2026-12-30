@@ -1,0 +1,79 @@
+:root {
+    --mapos-sidebar: #333645;
+    --mapos-teal: #48C0C0;
+    --mapos-pink: #E65A84;
+    --mapos-green: #66BB6A;
+    --mapos-bg: #f4f6f9;
+}
+
+body {
+    background-color: var(--mapos-bg);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.sidebar {
+    background-color: var(--mapos-sidebar);
+    min-height: 100vh;
+    color: white;
+}
+
+.sidebar .nav-link {
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 1rem;
+    padding: 15px 20px;
+}
+
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: white;
+    border-left: 4px solid var(--mapos-teal);
+}
+
+.btn-mapos {
+    background-color: var(--mapos-teal);
+    color: white;
+    border: none;
+}
+
+.btn-mapos:hover {
+    background-color: #3aa8a8;
+    color: white;
+}
+
+.card-mapos {
+    border: none;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    border-top: 3px solid var(--mapos-teal);
+}
+
+.section-title {
+    color: var(--mapos-sidebar);
+    font-weight: 600;
+    margin-bottom: 20px;
+    border-bottom: 2px solid #eaeaea;
+    padding-bottom: 10px;
+}
+
+.signature-pad {
+    border: 1px solid #ccc;
+    background-color: #fff;
+    width: 100%;
+    height: 200px;
+    touch-action: none;
+}
+
+.pattern-lock-container {
+    display: flex;
+    justify-content: center;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 10px;
+    width: 220px;
+}
+
+#patternLockCanvas {
+    touch-action: none;
+    cursor: crosshair;
+}
