@@ -598,6 +598,7 @@ ALTER TABLE `categorias`
 -- Índices de tabela `ci_sessions`
 --
 ALTER TABLE `ci_sessions`
+  ADD PRIMARY KEY (`id`),
   ADD KEY `ci_sessions_timestamp` (`timestamp`);
 
 --
